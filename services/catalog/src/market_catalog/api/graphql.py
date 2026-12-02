@@ -2,20 +2,49 @@
 
 - `products(category, first)` : mêmes bornes que le REST (`first` dans [1, MAX_PAGE_SIZE], catégorie simple).
 - Le vendeur d'un produit passe par un DataLoader créé pour chaque requête : une seule lecture des vendeurs pour
-  toute la page, au lieu d'une par produit (N+1).
+  toute la page, au lieu d'une par produit (N+1). Le prix et le stock sont aussi chargés en groupe à la demande.
 - Coût borné : profondeur, nombre de jetons et d'alias limités ; pas de GET (ni IDE), pas d'envoi de fichiers.
 """
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from typing import Any
 
 import strawberry
 from fastapi import Request
 from graphql import GraphQLError
-from market_catalog.application.products import CatalogRepository
+from market_catalog.api.rest import ProductIn, ProductPatchIn, get_categories, get_inventory, get_low_stock_threshold
+from market_catalog.application.products import (
+    Availability,
+    CatalogRepository,
+    ProductView,
+    StockStatus,
+    change_product_status,
+    create_product,
+    delete_product,
+    effective_sku,
+    get_product,
+    product_image_url,
+    read_stock_statuses,
+    require_catalog_writer,
+    update_product,
+)
 from market_catalog.application.products import list_products as list_products_use_case
-from market_catalog.domain.model import InvalidRequest, Product, Seller
+from market_catalog.domain.model import (
+    CatalogError,
+    NotASeller,
+    Offer,
+    Product,
+    ProductConflict,
+    ProductCreationFailed,
+    ProductManagementUnavailable,
+    ProductStatus,
+    Seller,
+    Unauthenticated,
+    UnknownProduct,
+    UnknownSeller,
+)
 from market_catalog.settings import (
     DEFAULT_PAGE_SIZE,
     GRAPHQL_MAX_ALIASES,
@@ -23,28 +52,65 @@ from market_catalog.settings import (
     GRAPHQL_MAX_TOKENS,
     MAX_PAGE_SIZE,
 )
+from pydantic import ValidationError
 from strawberry.dataloader import DataLoader
 from strawberry.extensions import MaskErrors, MaxAliasesLimiter, MaxTokensLimiter, QueryDepthLimiter
 from strawberry.fastapi import BaseContext, GraphQLRouter
 from strawberry.scalars import JSON
 from strawberry.types import Info
 
+strawberry.enum(Availability)
+
 
 class CatalogContext(BaseContext):
-    def __init__(self, repo: CatalogRepository) -> None:
+    def __init__(self, request: Request) -> None:
         super().__init__()
-        self.repo = repo
+        self.catalog_request = request
+        self.repo: CatalogRepository = request.app.state.catalog
+        self.inventory = get_inventory(request)
+        self.low_stock_threshold = get_low_stock_threshold(request)
+        self.role = request.headers.get("X-User-Role")
+        self.user_id = request.headers.get("X-User-Id")
 
         async def load_sellers(ids: list[str]) -> Sequence[Seller | None]:
-            return await repo.sellers_by_ids(ids)
+            return await self.repo.sellers_by_ids(ids)
+
+        async def load_offers(ids: list[str]) -> list[Offer | None]:
+            offers = await self.repo.offers_by_product_ids(ids)
+            return [offers.get(product_id) for product_id in ids]
+
+        async def load_stock(products: list[tuple[str, str | None]]) -> list[StockStatus]:
+            missing = list(dict.fromkeys(product_id for product_id, sku in products if sku is None))
+            offers = dict(zip(missing, await self.offer_loader.load_many(missing), strict=True)) if missing else {}
+            product_skus = [effective_sku(sku, offers.get(product_id)) for product_id, sku in products]
+            skus = list(dict.fromkeys(sku for sku in product_skus if sku is not None))
+            stock = await read_stock_statuses(self.inventory, skus, low_stock_threshold=self.low_stock_threshold)
+            return [StockStatus() if sku is None else stock[sku] for sku in product_skus]
 
         self.seller_loader: DataLoader[str, Seller | None] = DataLoader(load_fn=load_sellers)
+        self.offer_loader: DataLoader[str, Offer | None] = DataLoader(load_fn=load_offers)
+        self.stock_loader: DataLoader[tuple[str, str | None], StockStatus] = DataLoader(
+            load_fn=load_stock, max_batch_size=MAX_PAGE_SIZE,
+        )
 
 
 @strawberry.type(name="Seller")
 class SellerType:
     id: strawberry.ID
     name: str
+
+
+@strawberry.type(name="Price")
+class PriceType:
+    amount: str
+    currency: str
+
+
+@strawberry.type(name="ProductImage")
+class ProductImageType:
+    url: str
+    width: int
+    height: int
 
 
 @strawberry.type(name="Product")
@@ -55,30 +121,190 @@ class ProductType:
     description: str | None
     seller_id: strawberry.ID
     attributes: JSON
+    stored_sku: strawberry.Private[str | None]
+    status: str
+    images: list[ProductImageType]
+    known_view: strawberry.Private[ProductView | None] = None
+
+    @strawberry.field
+    async def sku(self, info: Info[CatalogContext, None]) -> str | None:
+        if self.stored_sku is not None:
+            return self.stored_sku
+        return effective_sku(self.stored_sku, await self._offer(info.context))
 
     @strawberry.field
     async def seller(self, info: Info[CatalogContext, None]) -> SellerType | None:
         seller = await info.context.seller_loader.load(str(self.seller_id))
         return None if seller is None else SellerType(id=strawberry.ID(seller.id), name=seller.name)
 
+    @strawberry.field
+    async def price(self, info: Info[CatalogContext, None]) -> PriceType | None:
+        offer = await self._offer(info.context)
+        return None if offer is None else PriceType(amount=offer.amount, currency=offer.currency)
+
+    async def _offer(self, context: CatalogContext) -> Offer | None:
+        return self.known_view.offer if self.known_view else await context.offer_loader.load(str(self.id))
+
+    @strawberry.field
+    async def in_stock(self, info: Info[CatalogContext, None]) -> bool | None:
+        return (await self._stock(info.context)).in_stock
+
+    @strawberry.field
+    async def availability(self, info: Info[CatalogContext, None]) -> Availability | None:
+        return (await self._stock(info.context)).availability
+
+    async def _stock(self, context: CatalogContext) -> StockStatus:
+        if self.known_view is not None:
+            return self.known_view.stock
+        return await context.stock_loader.load((str(self.id), self.stored_sku))
+
     @classmethod
-    def of(cls, product: Product) -> ProductType:
+    def of(cls, product: Product, *, known_view: ProductView | None = None) -> ProductType:
         return cls(id=strawberry.ID(product.id), title=product.title, category=product.category,
                    description=product.description, seller_id=strawberry.ID(product.seller_id),
-                   attributes=JSON(dict(product.attributes)))
+                   attributes=JSON(dict(product.attributes)), stored_sku=product.sku,
+                   status=product.status, known_view=known_view,
+                   images=[ProductImageType(url=product_image_url(image.key), width=image.width, height=image.height)
+                           for image in product.images])
+
+
+def graphql_error(err: CatalogError) -> GraphQLError:
+    if isinstance(err, Unauthenticated):
+        code = "UNAUTHENTICATED"
+    elif isinstance(err, (NotASeller, UnknownSeller)):
+        code = "FORBIDDEN"
+    elif isinstance(err, (ProductCreationFailed, ProductManagementUnavailable)):
+        code = "SERVICE_UNAVAILABLE"
+    elif isinstance(err, ProductConflict):
+        code = "CONFLICT"
+    else:
+        code = "BAD_USER_INPUT"
+    return GraphQLError(str(err), extensions={"code": code})
 
 
 @strawberry.type
 class Query:
     @strawberry.field
-    async def products(self, info: Info[CatalogContext, None], category: str | None = None,
-                       first: int = DEFAULT_PAGE_SIZE) -> list[ProductType]:
+    async def products(
+        self, info: Info[CatalogContext, None], category: str | None = None,
+        first: int = DEFAULT_PAGE_SIZE, include_archived: bool = False,
+    ) -> list[ProductType]:
+        context = info.context
         try:
-            products = await list_products_use_case(info.context.repo, category=category, first=first,
-                                                    max_page_size=MAX_PAGE_SIZE)
-        except InvalidRequest as err:
-            raise GraphQLError(str(err)) from err
-        return [ProductType.of(p) for p in products]
+            products = await list_products_use_case(
+                context.repo, category=category, first=first, max_page_size=MAX_PAGE_SIZE,
+                include_archived=include_archived, role=context.role, user_id=context.user_id,
+            )
+        except CatalogError as err:
+            raise graphql_error(err) from err
+        return [ProductType.of(product) for product in products]
+
+    @strawberry.field
+    async def product(self, info: Info[CatalogContext, None], id: strawberry.ID) -> ProductType | None:
+        context = info.context
+        try:
+            product = await get_product(context.repo, str(id), role=context.role, user_id=context.user_id)
+        except UnknownProduct:
+            return None
+        return ProductType.of(product)
+
+
+@strawberry.input
+class ProductInput:
+    title: str
+    category: str
+    price_gbp: str
+    initial_stock: int
+    description: str | None = None
+    attributes: JSON = strawberry.field(default_factory=dict)
+
+
+@strawberry.input
+class ProductPatchInput:
+    title: str | None = strawberry.UNSET
+    category: str | None = strawberry.UNSET
+    description: str | None = strawberry.UNSET
+    price_gbp: str | None = strawberry.UNSET
+    attributes: JSON | None = strawberry.UNSET
+
+
+@strawberry.type
+class ProductState:
+    id: strawberry.ID
+    status: str
+
+
+async def _change_status(context: CatalogContext, id: strawberry.ID, status: ProductStatus) -> ProductState:
+    try:
+        product = await change_product_status(
+            context.repo, context.inventory, str(id), status, role=context.role, user_id=context.user_id,
+        )
+    except CatalogError as err:
+        raise graphql_error(err) from err
+    return ProductState(id=strawberry.ID(product.id), status=product.status)
+
+
+@strawberry.type
+class Mutation:
+    @strawberry.mutation
+    async def create_product(self, info: Info[CatalogContext, None], input: ProductInput) -> ProductType:
+        context = info.context
+        try:
+            require_catalog_writer(context.role, context.user_id)
+            body = ProductIn.model_validate({
+                "title": input.title, "category": input.category, "description": input.description,
+                "price_gbp": input.price_gbp, "initial_stock": input.initial_stock, "attributes": input.attributes,
+            })
+            view = await create_product(
+                context.repo, context.inventory, body.to_draft(), role=context.role, user_id=context.user_id,
+                categories=get_categories(context.catalog_request), now=datetime.now(UTC),
+                low_stock_threshold=context.low_stock_threshold,
+            )
+        except ValidationError as err:
+            raise GraphQLError("Produit invalide.", extensions={"code": "BAD_USER_INPUT"}) from err
+        except CatalogError as err:
+            raise graphql_error(err) from err
+        return ProductType.of(view.product, known_view=view)
+
+    @strawberry.mutation
+    async def update_product(
+        self, info: Info[CatalogContext, None], id: strawberry.ID, input: ProductPatchInput,
+    ) -> ProductType:
+        context = info.context
+        try:
+            require_catalog_writer(context.role, context.user_id)
+            body = ProductPatchIn.model_validate({
+                key: value for key, value in vars(input).items() if value is not strawberry.UNSET
+            })
+            view = await update_product(
+                context.repo, context.inventory, str(id), body.to_patch(), role=context.role, user_id=context.user_id,
+                categories=get_categories(context.catalog_request), now=datetime.now(UTC),
+                low_stock_threshold=context.low_stock_threshold,
+            )
+        except ValidationError as err:
+            raise GraphQLError("Produit invalide.", extensions={"code": "BAD_USER_INPUT"}) from err
+        except CatalogError as err:
+            raise graphql_error(err) from err
+        return ProductType.of(view.product, known_view=view)
+
+    @strawberry.mutation
+    async def archive_product(self, info: Info[CatalogContext, None], id: strawberry.ID) -> ProductState:
+        return await _change_status(info.context, id, "inactive")
+
+    @strawberry.mutation
+    async def restore_product(self, info: Info[CatalogContext, None], id: strawberry.ID) -> ProductState:
+        return await _change_status(info.context, id, "active")
+
+    @strawberry.mutation
+    async def delete_product(self, info: Info[CatalogContext, None], id: strawberry.ID) -> bool:
+        context = info.context
+        try:
+            await delete_product(
+                context.repo, context.inventory, str(id), role=context.role, user_id=context.user_id,
+            )
+        except CatalogError as err:
+            raise graphql_error(err) from err
+        return True
 
 
 def is_internal_error(error: GraphQLError) -> bool:
@@ -88,7 +314,7 @@ def is_internal_error(error: GraphQLError) -> bool:
 
 
 # Fabriques : Strawberry construit une extension neuve à chaque requête.
-schema = strawberry.Schema(query=Query, extensions=[
+schema = strawberry.Schema(query=Query, mutation=Mutation, extensions=[
     lambda: QueryDepthLimiter(max_depth=GRAPHQL_MAX_DEPTH),
     lambda: MaxTokensLimiter(max_token_count=GRAPHQL_MAX_TOKENS),
     lambda: MaxAliasesLimiter(max_alias_count=GRAPHQL_MAX_ALIASES),
@@ -97,7 +323,7 @@ schema = strawberry.Schema(query=Query, extensions=[
 
 
 async def get_context(request: Request) -> CatalogContext:
-    return CatalogContext(request.app.state.catalog)
+    return CatalogContext(request)
 
 
 def graphql_router() -> GraphQLRouter[Any, None]:

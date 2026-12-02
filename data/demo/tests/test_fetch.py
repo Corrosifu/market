@@ -85,3 +85,16 @@ def test_windows_checksum_paths_are_portable_without_changing_hashes_or_scripts(
 
     with prepared_dataset(manifest, tmp_path, download=download, verify=verify):
         assert (tmp_path / "Market_English_v3.zip").read_bytes() == payload
+
+
+def test_cached_zip_is_readable_by_other_users(tmp_path):
+    payload = archive_bytes()
+    manifest = {"url": "https://example.invalid/data.zip", "sha256": hashlib.sha256(payload).hexdigest()}
+
+    def download(url, path):
+        path.write_bytes(payload)
+
+    with prepared_dataset(manifest, tmp_path, download=download, verify=lambda _: None):
+        pass
+
+    assert (tmp_path / "Market_English_v3.zip").stat().st_mode & 0o044 == 0o044

@@ -1,0 +1,72 @@
+import asyncio
+import time
+from collections.abc import AsyncIterator, Callable, Mapping
+from contextlib import asynccontextmanager, suppress
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from market_common import configure_logging, configure_uvicorn_logging, get_trace_id, health_router
+
+from market_dashboard_api.adapters.http import RequestHttp, SourceUnavailable
+from market_dashboard_api.adapters.http import request_http as default_transport
+from market_dashboard_api.adapters.realtime import Realtime
+from market_dashboard_api.api.routes import router
+from market_dashboard_api.application.dashboard import Dashboard
+from market_dashboard_api.config import Settings
+from market_dashboard_api.models import DashboardError
+
+
+def _error(status: int, code: str, message: str, headers: Mapping[str, str] | None = None) -> JSONResponse:
+    body = DashboardError(code=code, message=message, trace_id=get_trace_id())
+    return JSONResponse(body.model_dump(), status_code=status, headers=headers)
+
+
+def create_app(settings: Settings | None = None, *, request_http: RequestHttp = default_transport,
+               clock: Callable[[], float] = time.monotonic) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        config = settings or Settings.model_validate({})
+        configure_logging(config.service_name, config.log_level)
+        configure_uvicorn_logging()
+        realtime = Realtime(config.database_url())
+        try:
+            app.state.realtime = realtime
+            dashboard = Dashboard(config, request_http, realtime, clock)
+            app.state.dashboard = dashboard
+            polling = asyncio.create_task(dashboard.poll())
+            try:
+                yield
+            finally:
+                polling.cancel()
+                with suppress(asyncio.CancelledError):
+                    await polling
+        finally:
+            await realtime.close()
+
+    app = FastAPI(title="Market Dashboard API", version="1.0.0", lifespan=lifespan)
+    app.openapi_version = "3.2.0"  # itemSchema décrit le contenu des trames SSE.
+
+    @app.exception_handler(SourceUnavailable)
+    async def unavailable(_: Request, error: SourceUnavailable) -> JSONResponse:
+        return _error(503, "SOURCE_UNAVAILABLE", f"Source indisponible ({error})")
+
+    @app.exception_handler(HTTPException)
+    async def http_error(_: Request, error: HTTPException) -> JSONResponse:
+        code = {401: "UNAUTHENTICATED", 403: "FORBIDDEN"}.get(error.status_code, "HTTP_ERROR")
+        return _error(error.status_code, code, str(error.detail), error.headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(_: Request, error: RequestValidationError) -> JSONResponse:
+        return _error(422, "INVALID_REQUEST", "Paramètres invalides")
+
+    async def ready() -> bool:
+        realtime: Realtime = app.state.realtime
+        return await realtime.ready()
+
+    app.include_router(health_router({"realtime": ready}))
+    app.include_router(router)
+    return app
+
+
+app = create_app()

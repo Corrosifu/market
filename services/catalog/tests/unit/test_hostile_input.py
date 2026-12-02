@@ -4,35 +4,18 @@ L'application n'est pas démarrée : un dépôt en mémoire est posé sur `app.s
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from market_catalog.domain.model import Product, Seller
 from market_catalog.main import create_app
 from market_catalog.settings import MAX_ATTRIBUTE_DEPTH, CatalogSettings
+from market_common.roles import Role
 from pydantic import SecretStr
 
-SELLER = Seller(id="seller-1", name="Boutique")
-HEADERS = {"X-User-Role": "seller", "X-User-Id": SELLER.id}
+from services.catalog.tests.unit.test_products_use_cases import SELLER, InMemoryCatalog, InventoryStub
 
-
-class InMemoryCatalog:
-    def __init__(self) -> None:
-        self.products: list[Product] = []
-
-    async def list_products(self, *, category: str | None, first: int) -> list[Product]:
-        return self.products[:first]
-
-    async def insert_product(self, product: Product) -> None:
-        self.products.append(product)
-
-    async def find_seller(self, seller_id: str) -> Seller | None:
-        return SELLER if seller_id == SELLER.id else None
-
-    async def sellers_by_ids(self, seller_ids: Sequence[str]) -> list[Seller | None]:
-        return [SELLER if i == SELLER.id else None for i in seller_ids]
+HEADERS = {"X-User-Role": Role.SELLER, "X-User-Id": SELLER.id}
 
 
 @pytest.fixture
@@ -44,12 +27,14 @@ def repo() -> InMemoryCatalog:
 def client(repo: InMemoryCatalog) -> TestClient:
     app = create_app(CatalogSettings(mongo_url=SecretStr("mongodb://unused.invalid/catalog"), environment="test"))
     app.state.catalog = repo
-    app.state.categories = frozenset({"books", "electronics"})
+    app.state.inventory = InventoryStub(repo)
+    app.state.category_schemas = {"books": {}, "electronics": {}}
     return TestClient(app, raise_server_exceptions=False)
 
 
 def book(attributes: dict[str, Any]) -> dict[str, Any]:
-    return {"title": "Livre", "category": "books", "attributes": {"author": "A", "isbn": "9782070409189", **attributes}}
+    return {"title": "Livre", "category": "books", "price_gbp": "10.00", "initial_stock": 0,
+            "attributes": {"author": "A", "isbn": "9782070409189", **attributes}}
 
 
 def nested(depth: int) -> Any:
@@ -98,3 +83,62 @@ def test_extremely_deep_json_body_is_refused_without_server_error(client: TestCl
 
     assert 400 <= response.status_code < 500, response.text[:200]
     assert repo.products == []
+
+
+
+CREATE_PRODUCT = """
+mutation CreateProduct($input: ProductInput!) {
+  createProduct(input: $input) { id sku status inStock price { amount currency } }
+}
+"""
+
+
+def test_graphql_writer_creates_product_with_the_same_offer_and_stock(
+    client: TestClient, repo: InMemoryCatalog,
+) -> None:
+    response = client.post("/v1/catalog/graphql", headers={**HEADERS, "X-User-Role": Role.CATALOG_MANAGER}, json={
+        "query": CREATE_PRODUCT,
+        "variables": {"input": {"title": "Livre", "category": "books", "priceGbp": "10.00", "initialStock": 0}},
+    })
+
+    [product] = repo.products
+    assert response.json() == {"data": {"createProduct": {
+        "id": product.id, "sku": product.sku, "status": "active", "inStock": False,
+        "price": {"amount": "10.00", "currency": "GBP"},
+    }}}
+
+
+@pytest.mark.parametrize(("headers", "code"), [
+    ({}, "UNAUTHENTICATED"),
+    ({**HEADERS, "X-User-Role": Role.SERVICE_ACCOUNT}, "FORBIDDEN"),
+])
+def test_graphql_creation_has_access_error_codes(
+    client: TestClient, repo: InMemoryCatalog, headers: dict[str, str], code: str,
+) -> None:
+    response = client.post("/v1/catalog/graphql", headers=headers, json={
+        "query": CREATE_PRODUCT,
+        "variables": {"input": {"title": "", "category": "books", "priceGbp": "0.00", "initialStock": -1}},
+    })
+
+    [error] = response.json()["errors"]
+    assert error["extensions"]["code"] == code
+    assert not repo.products and not repo.offers
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("price_gbp", 12.50),
+    ("price_gbp", "0.00"),
+    ("price_gbp", "12.500"),
+    ("price_gbp", "92233720368547758.08"),
+    ("initial_stock", -1),
+    ("initial_stock", True),
+    ("initial_stock", "1"),
+    ("initial_stock", 2**31),
+])
+def test_invalid_initial_price_or_stock_is_rejected(
+    client: TestClient, repo: InMemoryCatalog, field: str, value: Any,
+) -> None:
+    response = client.post("/v1/catalog/products", headers=HEADERS, json={**book({}), field: value})
+
+    assert response.status_code == 422, response.text
+    assert not repo.products and not repo.offers

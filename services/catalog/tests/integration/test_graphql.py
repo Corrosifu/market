@@ -5,16 +5,19 @@ from collections import Counter
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
 from market_catalog.settings import GRAPHQL_MAX_ALIASES, GRAPHQL_MAX_DEPTH, GRAPHQL_MAX_TOKENS, MAX_PAGE_SIZE
+from market_common.roles import Role
 from pymongo import monitoring
 from pymongo.database import Database
 
 NOW = datetime(2026, 11, 15, tzinfo=UTC)
 SELLERS = [f"seller-{i}" for i in range(3)]
 PRODUCT_COUNT = 12
+WRITER_HEADERS = {"X-User-Role": Role.CATALOG_MANAGER, "X-User-Id": "gestionnaire"}
 
 
 class FindCounter(monitoring.CommandListener):
@@ -56,8 +59,11 @@ def gql(app_factory: Any, counter: FindCounter, mongo_db: Database[dict[str, Any
         yield client
 
 
-def run(client: TestClient, query: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
-    response = client.post("/v1/catalog/graphql", json={"query": query, "variables": variables or {}})
+def run(
+    client: TestClient, query: str, variables: dict[str, Any] | None = None,
+    *, headers: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    response = client.post("/v1/catalog/graphql", json={"query": query, "variables": variables or {}}, headers=headers)
     assert response.status_code == 200, response.text
     body: dict[str, Any] = response.json()
     return body
@@ -76,6 +82,60 @@ def test_products_can_be_filtered_by_category(gql: TestClient) -> None:
     body = run(gql, 'query($c: String) { products(category: $c, first: 5) { id } }', {"c": "electronics"})
 
     assert body == {"data": {"products": []}}
+
+
+def test_graphql_archived_list_and_detail_are_visible_to_a_writer(
+    gql: TestClient, mongo_db: Database[dict[str, Any]],
+) -> None:
+    mongo_db.products.update_one({"_id": "p-00"}, {"$set": {"status": "inactive"}})
+    archived_list = "{ products(first: 1, includeArchived: true) { id status } }"
+    for headers in (None, {"X-User-Role": Role.CUSTOMER, "X-User-Id": "reader"}):
+        body = run(gql, archived_list, headers=headers)
+        assert body["errors"][0]["extensions"]["code"] == "FORBIDDEN"
+
+    assert run(gql, archived_list, headers=WRITER_HEADERS) == {
+        "data": {"products": [{"id": "p-00", "status": "inactive"}]},
+    }
+    detail = '{ product(id: "p-00") { id status } }'
+    assert run(gql, detail) == {"data": {"product": None}}
+    assert run(gql, detail, headers=WRITER_HEADERS) == {"data": {"product": {"id": "p-00", "status": "inactive"}}}
+
+
+def test_graphql_mutations_apply_the_same_changes_seen_in_rest(
+    gql: TestClient, mongo_db: Database[dict[str, Any]],
+) -> None:
+    sku = "SKU-000000000001"
+    path = "/v1/catalog/products/p-00"
+    mongo_db.products.update_one({"_id": "p-00"}, {"$set": {"sku": sku}})
+    mongo_db.offers.insert_one({
+        "_id": "existing", "product_id": "p-00", "seller_id": SELLERS[0], "price_cents": 1250,
+        "currency": "GBP", "created_at": NOW,
+    })
+    gql.app.state.inventory.stock_by_sku = AsyncMock(return_value={sku: 0})
+    delete_stock = gql.app.state.inventory.delete_stock = AsyncMock()
+
+    updated = run(gql, '''
+        mutation {
+          updateProduct(id: "p-00", input: {title: "Nouveau titre", priceGbp: "25.00"}) {
+            title price { amount currency }
+          }
+        }
+    ''', headers=WRITER_HEADERS)
+    price = {"amount": "25.00", "currency": "GBP"}
+    assert updated == {"data": {"updateProduct": {"title": "Nouveau titre", "price": price}}}
+    assert gql.get(path).json()["price"] == price
+    assert list(mongo_db.offers.find({"product_id": "p-00"}).distinct("_id")) == ["existing"]
+
+    for mutation, status in [("archiveProduct", "inactive"), ("restoreProduct", "active")]:
+        result = run(gql, f'mutation {{ {mutation}(id: "p-00") {{ id status }} }}', headers=WRITER_HEADERS)
+        assert result == {"data": {mutation: {"id": "p-00", "status": status}}}
+        assert gql.get(path, headers=WRITER_HEADERS).json()["status"] == status
+
+    assert run(gql, 'mutation { deleteProduct(id: "p-00") }', headers=WRITER_HEADERS) == {
+        "data": {"deleteProduct": True},
+    }
+    delete_stock.assert_awaited_once_with(sku)
+    assert gql.get(path, headers=WRITER_HEADERS).status_code == 404
 
 
 @pytest.mark.parametrize("first", [1, 5, PRODUCT_COUNT])
@@ -159,3 +219,29 @@ def test_graphql_is_not_served_over_get(gql: TestClient, counter: FindCounter) -
 
     assert response.status_code == 400
     assert counter.finds == Counter()
+
+
+
+def test_graphql_loads_selected_prices_and_stock_once_for_a_page(
+    gql: TestClient, counter: FindCounter, mongo_db: Database[dict[str, Any]],
+) -> None:
+    skus = ["SKU-000000000001", "SKU-000000000002"]
+    for i, sku in enumerate(skus):
+        product_id = f"p-{i:02d}"
+        mongo_db.products.update_one({"_id": product_id}, {"$set": {"sku": sku}})
+        mongo_db.offers.insert_one({
+            "_id": f"offer-{i}", "product_id": product_id, "seller_id": SELLERS[i], "price_cents": 1250 + i,
+            "currency": "GBP", "created_at": NOW,
+        })
+    stock = AsyncMock(return_value={skus[0]: 2, skus[1]: 0})
+    gql.app.state.inventory.stock_by_sku = stock
+
+    body = run(gql, "{ products(first: 2) { sku price { amount currency } inStock availability } }")
+
+    assert body == {"data": {"products": [
+        {"sku": skus[0], "price": {"amount": "12.50", "currency": "GBP"}, "inStock": True, "availability": "low"},
+        {"sku": skus[1], "price": {"amount": "12.51", "currency": "GBP"}, "inStock": False,
+         "availability": "out_of_stock"},
+    ]}}
+    assert counter.finds == Counter({"products": 1, "offers": 1})
+    stock.assert_awaited_once_with(skus)

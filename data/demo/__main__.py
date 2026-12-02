@@ -1,23 +1,69 @@
 """Commandes du jeu v3. Les données restent dans le cache local et dans MongoDB et PostgreSQL."""
 import argparse
 import json
+import math
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 from data.demo.errors import DatasetError
 from data.demo.fetch import DownloadUnavailable, prepared_dataset
-from data.demo.load import load_profile
+from data.demo.load import ROOT, load_profile
+from data.demo.orders import DEFAULT_LOW_SHARE, run_orders
 from data.demo.schemas import write_schemas
 
 DIRECTORY = Path(__file__).resolve().parent
 
 
+def _replay(package: Path, args: argparse.Namespace) -> int:
+    tables = package / "tables"
+    if os.name == "posix":
+        # Le montage expose directement tables/ à l'UID 10001 du simulateur.
+        tables.chmod(0o755)
+        (tables / "event_deliveries.csv").chmod(0o644)
+    command = ["docker", "compose", "run", "--rm", "-v", f"{tables}:/data:ro", "simulator",
+               "--replay", "/data/event_deliveries.csv", "--speed", args.speed]
+    for option in ("duplicate_rate", "max_delay_seconds", "seed"):
+        value = getattr(args, option)
+        if value is not None:
+            command.extend(("--" + option.replace("_", "-"), value))
+    if args.shuffle:
+        command.append("--shuffle")
+    result = subprocess.run(command, cwd=ROOT, check=False)  # noqa: S603 -- Docker et arguments séparés.
+    if result.returncode:
+        print(f"Rejeu du simulateur interrompu (code {result.returncode})", file=sys.stderr)
+    return result.returncode
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Jeu de démonstration Market v3")
-    parser.add_argument("action", choices=["fetch", "load", "up-demo", "schemas"])
-    parser.add_argument("--profile", choices=["ci", "demo"], default="ci")
+    actions = parser.add_subparsers(dest="action", required=True)
+    for action in ("fetch", "up-demo", "schemas"):
+        actions.add_parser(action)
+    load = actions.add_parser("load")
+    load.add_argument("--profile", choices=["ci", "demo"], default="ci")
+    replay = actions.add_parser("replay", help="Rejoue le flux bruité du paquet vérifié via le simulateur")
+    replay.add_argument("--speed", default="20000")
+    replay.add_argument("--duplicate-rate")
+    replay.add_argument("--max-delay-seconds")
+    replay.add_argument("--shuffle", action="store_true")
+    replay.add_argument("--seed")
+    orders = actions.add_parser("orders", help="Passe des commandes de démonstration via la gateway locale")
+    orders.add_argument("--count", type=int, default=40)
+    orders.add_argument("--interval", type=float, default=0.5)
+    orders.add_argument("--seed", type=int)
+    orders.add_argument("--low-share", type=float, default=DEFAULT_LOW_SHARE,
+                        help="Part visée de références en stock faible, entre 0 et 1 (défaut 0.3)")
     args = parser.parse_args()
+    if args.action == "orders":
+        if args.count < 1:
+            orders.error("--count doit être strictement positif")
+        if not math.isfinite(args.interval) or args.interval < 0:
+            orders.error("--interval doit être un nombre positif ou nul")
+        if not 0 <= args.low_share <= 1:
+            orders.error("--low-share doit être compris entre 0 et 1")
+        return run_orders(args.count, args.interval, args.seed, low_share=args.low_share)
     try:
         manifest = json.loads((DIRECTORY / "manifest.json").read_text(encoding="utf-8"))
         with prepared_dataset(manifest, DIRECTORY / ".cache") as package:
@@ -25,6 +71,8 @@ def main() -> int:
                 load_profile(package, "demo" if args.action == "up-demo" else args.profile, manifest)
             elif args.action == "schemas":
                 write_schemas(package, DIRECTORY.parents[1] / "services/catalog/schemas")
+            elif args.action == "replay":
+                return _replay(package, args)
     except DownloadUnavailable as exc:
         if args.action == "up-demo":
             print(f"{exc}. Paquet indisponible, la pile continue avec les fixtures locales.", file=sys.stderr)

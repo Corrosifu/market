@@ -1,0 +1,32 @@
+tables:
+  shipment_events:
+    columns:
+      event_id: string
+      shipment_id: string
+      status: string
+      occurred_at: timestamp
+      hub_id: string
+      occupancy_delta: int
+      provenance_kind: string
+      source: string
+
+  orders:
+    columns:
+      order_id: string
+      customer_pseudo_id: string
+      total_gbp: decimal(18,2)
+      created_at: timestamp
+      provenance_kind: string
+      source: string
+
+  order_items:
+    columns:
+      order_id: string
+      line_no: int
+      sku: string
+      product_id: string
+      seller_id: string
+      quantity: int
+      unit_price_gbp: decimal(18,2)
+      provenance_kind: string
+      source: string

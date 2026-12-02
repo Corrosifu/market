@@ -61,9 +61,26 @@ class Dependency:
         headers: Mapping[str, str],
         evidence: AttemptEvidence | None = None,
     ) -> httpx.Response:
+        return await self._request("POST", path, headers, body=body, evidence=evidence)
+
+    async def get(self, path: str, params: Mapping[str, str], headers: Mapping[str, str]) -> httpx.Response:
+        return await self._request("GET", path, headers, params=params)
+
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        headers: Mapping[str, str],
+        *,
+        body: Mapping[str, object] | None = None,
+        params: Mapping[str, str] | None = None,
+        evidence: AttemptEvidence | None = None,
+    ) -> httpx.Response:
         async def operation() -> httpx.Response:
             try:
-                response = await self.client.post(self.url + path, json=body, headers=headers, timeout=None)
+                response = await self.client.request(
+                    method, self.url + path, json=body, params=params, headers=headers, timeout=None
+                )
             except httpx.ConnectError:
                 raise
             except BaseException:

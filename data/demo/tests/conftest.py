@@ -53,4 +53,25 @@ def packet(tmp_path):
                  for v, r in zip("abc", positions, strict=True)]
     movements.append(movements[0] | {"movement_id": "movement-excluded-line", "order_item_id": "line-c"})
     write("inventory_movements", movements)
+    write("hubs", [{"hub_id": "HUB_SYN_01", "name": "", "capacity": "300",
+                    "provenance_kind": "synthetic_configuration"}])
+    write("hub_snapshot", [{"hub_id": "HUB_SYN_01", "occupancy": "0"}])
+    write("shipments", [
+        {"shipment_id": f"shipment-{v}", "order_id": f"order-{v}", "seller_id": f"SELLER_SYN_{seller}",
+         "origin_hub_id": "HUB_SYN_01", "destination_hub_id": "HUB_SYN_01", "carrier_id": "carrier",
+         "tracking_number": f"tracking-{v}", "status": status, "terminal_event_at": "2026-05-03T10:00:00",
+         "provenance_kind": "synthetic"}
+        for v, seller, status in [("a", "extra", "DELIVERED"), ("b", "b", "RETURNED"), ("c", "c", "DELIVERED")]
+    ])
+    write("shipment_items", [{"shipment_id": f"shipment-{v}", "order_item_id": f"line-{v}", "quantity": "6",
+                              "provenance_kind": "derived"} for v in "abc"])
+    write("delivery_events", [
+        {"event_id": f"shipment-{v}-E{rank}", "shipment_id": f"shipment-{v}", "event_sequence": str(rank),
+         "event_type": status, "event_at": stamp, "hub_id": "HUB_SYN_01", "occupancy_delta": "0",
+         "provenance_kind": "synthetic"}
+        for v, final in [("a", "DELIVERED"), ("b", "RETURNED"), ("c", "DELIVERED")]
+        for rank, status, stamp in [(1, "CREATED", "2026-05-01T13:00:00"), (2, final, "2026-05-03T10:00:00")]
+    ] + [{"event_id": "shipment-b-E3", "shipment_id": "shipment-b", "event_sequence": "3",
+          "event_type": "RETURN_PROCESSED", "event_at": "2026-05-04T10:00:00", "hub_id": "HUB_SYN_01",
+          "occupancy_delta": "0", "provenance_kind": "synthetic"}])
     return tmp_path

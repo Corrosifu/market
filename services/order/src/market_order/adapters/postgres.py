@@ -3,9 +3,11 @@
 import json
 from datetime import UTC, datetime
 from decimal import Decimal
+from itertools import groupby
 from uuid import uuid4
 
 from market_order.application.ports import Publisher
+from market_order.config import SummarySettings
 from market_order.domain.models import (
     BodyMismatch,
     Conflict,
@@ -22,9 +24,34 @@ from sqlalchemy import RowMapping, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 
+def _line_view(sku: str, quantity: int, price: Decimal | None) -> dict[str, object]:
+    return {"sku": sku, "quantity": quantity, "unit_price_gbp": None if price is None else format(price, ".2f")}
+
+
 class PostgresOrders:
-    def __init__(self, engine: AsyncEngine) -> None:
+    def __init__(self, engine: AsyncEngine, summary_settings: SummarySettings | None = None) -> None:
         self.engine = engine
+        self.summary_settings = summary_settings or SummarySettings()
+
+    async def replay(self, customer_id: str, key: str, lines: tuple[Line, ...]) -> Reply | None:
+        async with self.engine.connect() as connection:
+            return await self._replay(connection, customer_id, key, fingerprint(lines))
+
+    @staticmethod
+    async def _replay(connection: AsyncConnection, customer_id: str, key: str, digest: str) -> Reply | None:
+        result = await connection.execute(
+            text("""SELECT fingerprint, response_code, response_body
+                FROM orders.idempotency_keys WHERE customer_id = :customer AND key = :key"""),
+            {"customer": customer_id, "key": key},
+        )
+        row = result.mappings().first()
+        if row is None:
+            return None
+        if row["fingerprint"] != digest:
+            raise BodyMismatch("La clé existe avec un autre corps")
+        if row["response_code"] is None:
+            raise Conflict("Commande en cours")
+        return Reply(int(row["response_code"]), dict(row["response_body"]))
 
     async def begin(
         self, customer_id: str, key: str, lines: tuple[Line, ...], total: Decimal, simulate_failure: bool
@@ -47,22 +74,10 @@ class PostgresOrders:
                 .first()
             )
             if inserted is None:
-                row = (
-                    (
-                        await connection.execute(
-                            text("""SELECT fingerprint, response_code, response_body
-                    FROM orders.idempotency_keys WHERE customer_id = :customer AND key = :key"""),
-                            {"customer": customer_id, "key": key},
-                        )
-                    )
-                    .mappings()
-                    .one()
-                )
-                if row["fingerprint"] != digest:
-                    raise BodyMismatch("La clé existe avec un autre corps")
-                if row["response_code"] is None:
+                replay = await self._replay(connection, customer_id, key, digest)
+                if replay is None:
                     raise Conflict("Commande en cours")
-                return Reply(int(row["response_code"]), dict(row["response_body"]))
+                return replay
             await connection.execute(
                 text("""INSERT INTO orders.orders
                 (id, ordered_at, customer_id, status, total_gbp)
@@ -70,6 +85,8 @@ class PostgresOrders:
                 {"id": saga.order_id, "at": saga.ordered_at, "customer": customer_id, "total": total},
             )
             for line in lines:
+                if line.unit_price_gbp is None:
+                    raise ValueError("Prix unitaire requis")
                 await connection.execute(
                     text("""INSERT INTO orders.order_lines
                     (id, order_id, sku, quantity, unit_price_gbp) VALUES (:id, :order, :sku, :q, :price)"""),
@@ -78,7 +95,7 @@ class PostgresOrders:
                         "order": saga.order_id,
                         "sku": line.sku,
                         "q": line.quantity,
-                        "price": total / sum(item.quantity for item in lines),
+                        "price": line.unit_price_gbp,
                     },
                 )
             await connection.execute(
@@ -111,6 +128,12 @@ class PostgresOrders:
             )
             if row is None:
                 raise OwnershipLost(saga.order_id)
+            if step == Step.RESERVED:
+                for line in saga.lines:
+                    await connection.execute(
+                        text("UPDATE orders.order_lines SET seller_id = :seller WHERE order_id = :id AND sku = :sku"),
+                        {"seller": line.seller_id, "id": saga.order_id, "sku": line.sku},
+                    )
         saga.step, saga.reason, saga.response_code = step, reason, code
 
     async def remember(self, saga: Saga, reply: Reply) -> None:
@@ -180,15 +203,19 @@ class PostgresOrders:
             await self._remember(connection, saga, reply)
         saga.step = Step.DONE
 
-    async def get(self, order_id: str, customer_id: str, ops: bool) -> dict[str, object] | None:
+    async def get(
+        self, order_id: str, customer_scope: str | None, *, include_customer_id: bool,
+    ) -> dict[str, object] | None:
         async with self.engine.connect() as connection:
             row = (
                 (
                     await connection.execute(
-                        text("""SELECT id, status FROM orders.orders
-                WHERE id = :id AND (customer_id = :customer OR :ops)
+                        text("""SELECT id, status, ordered_at, total_gbp,
+                    CASE WHEN :include_customer_id THEN customer_id END AS customer_id
+                FROM orders.orders
+                WHERE id = :id AND (CAST(:customer AS TEXT) IS NULL OR customer_id = :customer)
                 ORDER BY ordered_at DESC LIMIT 1"""),
-                        {"id": order_id, "customer": customer_id, "ops": ops},
+                        {"id": order_id, "customer": customer_scope, "include_customer_id": include_customer_id},
                     )
                 )
                 .mappings()
@@ -197,17 +224,126 @@ class PostgresOrders:
             if row is None:
                 return None
             lines = await self._lines(connection, order_id)
-            return {
-                "id": str(row["id"]),
-                "status": str(row["status"]),
-                "lines": [{"sku": item.sku, "quantity": item.quantity} for item in lines],
-            }
+            return self._view(row, [_line_view(item.sku, item.quantity, item.unit_price_gbp) for item in lines])
+
+    @staticmethod
+    def _view(row: RowMapping, lines: list[dict[str, object]]) -> dict[str, object]:
+        return {
+            "id": str(row["id"]),
+            "status": str(row["status"]),
+            "lines": lines,
+            "total_gbp": format(row["total_gbp"] or Decimal(0), ".2f"),
+            "created_at": row["ordered_at"],
+            "customer_id": row["customer_id"],
+        }
+
+    async def list_orders(
+        self, customer_scope: str | None, limit: int, offset: int, *, include_customer_id: bool,
+    ) -> dict[str, object]:
+        async with self.engine.connect() as connection:
+            result = await connection.execute(
+                text("""WITH scoped AS (
+                    SELECT id, status, ordered_at, total_gbp,
+                        CASE WHEN :include_customer_id THEN customer_id END AS customer_id
+                    FROM orders.orders
+                    WHERE CAST(:customer AS TEXT) IS NULL OR customer_id = :customer
+                ), page AS (
+                    SELECT * FROM scoped ORDER BY ordered_at DESC, id DESC LIMIT :limit OFFSET :offset
+                ), tally AS (
+                    SELECT count(*) AS total FROM scoped
+                )
+                SELECT tally.total, page.*, lines.sku, lines.quantity, lines.unit_price_gbp
+                FROM tally LEFT JOIN page ON TRUE
+                LEFT JOIN orders.order_lines lines ON lines.order_id = page.id
+                ORDER BY page.ordered_at DESC, page.id DESC, lines.id"""),
+                {
+                    "customer": customer_scope,
+                    "include_customer_id": include_customer_id,
+                    "limit": limit,
+                    "offset": offset,
+                },
+            )
+            rows = result.mappings().all()
+
+        items = []
+        for (order_id, _), group in groupby(rows, key=lambda row: (row["id"], row["ordered_at"])):
+            if order_id is None:
+                continue
+            order_rows = list(group)
+            lines = [
+                _line_view(row["sku"], row["quantity"], row["unit_price_gbp"])
+                for row in order_rows if row["sku"] is not None
+            ]
+            items.append(self._view(order_rows[0], lines))
+        return {"items": items, "total": rows[0]["total"]}
+
+    async def summary(self) -> dict[str, object]:
+        settings = self.summary_settings
+        async with self.engine.connect() as connection:
+            result = await connection.execute(
+                text("""WITH bounds AS (
+                    SELECT now() AS at, date_trunc('hour', now(), 'UTC') AS hour,
+                           date_trunc('day', now(), 'UTC') AS day,
+                           date_trunc('hour', now(), 'UTC')
+                               - (CAST(:hourly_window_hours AS integer) - 1) * interval '1 hour' AS first_hour
+                ), totals AS (
+                    SELECT count(*) AS orders_total,
+                           count(*) FILTER (WHERE o.ordered_at >= b.day AND o.ordered_at <= b.at) AS orders_today,
+                           coalesce(sum(o.total_gbp), 0.00) AS revenue_gbp
+                    FROM orders.orders o CROSS JOIN bounds b
+                    WHERE o.status = 'CONFIRMED'
+                ), counts_by_hour AS (
+                    SELECT date_trunc('hour', o.ordered_at, 'UTC') AS hour, count(*) AS orders
+                    FROM orders.orders o CROSS JOIN bounds b
+                    WHERE o.ordered_at BETWEEN b.first_hour AND b.at
+                    GROUP BY 1
+                ), hourly AS (
+                    SELECT jsonb_agg(jsonb_build_object('hour', bucket.hour, 'orders', coalesce(c.orders, 0))
+                                     ORDER BY bucket.hour) AS hourly
+                    FROM bounds b
+                    CROSS JOIN LATERAL generate_series(b.first_hour, b.hour, interval '1 hour')
+                        AS bucket(hour)
+                    LEFT JOIN counts_by_hour c ON c.hour = bucket.hour
+                ), payment_failures AS (
+                    SELECT CASE WHEN count(*) >= CAST(:payment_min_orders AS integer)
+                                THEN 100.0 * count(*) FILTER (WHERE s.reason = :declined) / count(*)
+                           END AS payment_failure_rate_percent
+                    FROM orders.orders o CROSS JOIN bounds b
+                    LEFT JOIN orders.saga_instances s ON s.order_id = o.id AND s.ordered_at = o.ordered_at
+                    WHERE o.ordered_at BETWEEN b.at - CAST(:payment_window_hours AS integer) * interval '1 hour'
+                                           AND b.at
+                ), sku_rates AS (
+                    SELECT l.sku, CAST(sum(l.quantity) AS numeric) / CAST(:sales_window_hours AS integer)
+                           AS units_per_hour
+                    FROM orders.orders o CROSS JOIN bounds b
+                    JOIN orders.order_lines l ON l.order_id = o.id
+                    WHERE o.status = 'CONFIRMED'
+                      AND o.ordered_at BETWEEN b.at - CAST(:sales_window_hours AS integer) * interval '1 hour'
+                                           AND b.at
+                    GROUP BY l.sku
+                )
+                SELECT totals.*, hourly.*, payment_failures.*,
+                       coalesce((SELECT jsonb_object_agg(sku, units_per_hour) FROM sku_rates), '{}')
+                            AS units_per_hour_by_sku
+                FROM totals CROSS JOIN hourly CROSS JOIN payment_failures"""),
+                {
+                    "declined": Reason.PAYMENT_DECLINED.value,
+                    "hourly_window_hours": settings.order_summary_hourly_window_hours,
+                    "payment_window_hours": settings.order_summary_payment_window_hours,
+                    "payment_min_orders": settings.order_summary_payment_min_orders,
+                    "sales_window_hours": settings.order_summary_sales_window_hours,
+                },
+            )
+            row = dict(result.mappings().one())
+        row["revenue_gbp"] = format(row["revenue_gbp"], ".2f")
+        row["sales_window_hours"] = settings.order_summary_sales_window_hours
+        return row
 
     async def _lines(self, connection: AsyncConnection, order_id: str) -> tuple[Line, ...]:
         rows = (
             (
                 await connection.execute(
-                    text("""SELECT sku, quantity FROM orders.order_lines
+                    text("""SELECT sku, quantity, seller_id, unit_price_gbp FROM orders.order_lines
             WHERE order_id = :id ORDER BY id"""),
                     {"id": order_id},
                 )
@@ -215,7 +351,11 @@ class PostgresOrders:
             .mappings()
             .all()
         )
-        return tuple(Line(str(row["sku"]), int(row["quantity"])) for row in rows)
+        return tuple(
+            Line(str(row["sku"]), int(row["quantity"]),
+                 str(row["seller_id"]) if row["seller_id"] is not None else None, row["unit_price_gbp"])
+            for row in rows
+        )
 
     async def claim_stale(self, seconds: float, active: set[str]) -> Saga | None:
         async with self.engine.begin() as connection:

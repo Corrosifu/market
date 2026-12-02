@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://market.local/events/ShipmentStatusChanged.v1.json",
+  "title": "ShipmentStatusChanged.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "event_type",
+    "occurred_at",
+    "schema_version",
+    "payload"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "const": "ShipmentStatusChanged"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "(Z|\\+00:00)$",
+      "description": "Horodatage UTC"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "shipment_id",
+        "status"
+      ],
+      "properties": {
+        "shipment_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^\\u0000]*$"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "CREATED",
+            "PICKING",
+            "PACKED",
+            "HANDED_TO_CARRIER",
+            "IN_TRANSIT",
+            "AT_HUB",
+            "OUT_FOR_DELIVERY",
+            "DELIVERED",
+            "FAILED_ATTEMPT",
+            "RETURNED"
+          ]
+        },
+        "hub_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[^\\u0000]*$"
+        },
+        "occupancy_delta": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "enum": [
+            -1,
+            0,
+            1,
+            null
+          ]
+        },
+        "source_event_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[^\\u0000]*$"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,87 @@
+rules:
+  - name: shipment_identity_present
+    table: shipment_events
+    expression: length(trim(event_id)) > 0 AND length(trim(shipment_id)) > 0
+    examples:
+      valid: [{event_id: event-1, shipment_id: shipment-1}]
+      invalid: [{event_id: event-1, shipment_id: ""}, {event_id: null, shipment_id: shipment-1}]
+
+  - name: shipment_timestamp_valid
+    table: shipment_events
+    expression: occurred_at IS NOT NULL
+    examples:
+      valid: [{occurred_at: "2026-11-27T09:00:00Z"}]
+      invalid: [{occurred_at: null}]
+
+  - name: shipment_status_valid
+    table: shipment_events
+    expression: >-
+      length(trim(status)) > 0 AND (source = 'demo' OR status IN ('CREATED',
+      'PICKING', 'PACKED', 'HANDED_TO_CARRIER', 'IN_TRANSIT', 'AT_HUB',
+      'OUT_FOR_DELIVERY', 'DELIVERED', 'FAILED_ATTEMPT', 'RETURNED'))
+    examples:
+      valid: [{source: platform, status: AT_HUB}, {source: demo, status: RETURN_PROCESSED}]
+      invalid: [{source: platform, status: RETURN_PROCESSED}, {source: demo, status: ""}]
+
+  - name: shipment_occupancy_delta_valid
+    table: shipment_events
+    expression: NOT _invalid_occupancy AND (occupancy_delta IS NULL OR occupancy_delta IN (-1, 0, 1))
+    examples:
+      valid: [{_invalid_occupancy: false, occupancy_delta: null}, {_invalid_occupancy: false, occupancy_delta: -1}]
+      invalid: [{_invalid_occupancy: false, occupancy_delta: 2}, {_invalid_occupancy: true, occupancy_delta: null}]
+
+  - name: order_identity_present
+    table: orders
+    expression: length(trim(order_id)) > 0 AND customer_pseudo_id IS NOT NULL
+    examples:
+      valid: [{order_id: order-1, customer_pseudo_id: example-pseudonym}]
+      invalid: [{order_id: "", customer_pseudo_id: example-pseudonym}, {order_id: order-1, customer_pseudo_id: null}]
+
+  - name: order_timestamp_valid
+    table: orders
+    expression: created_at IS NOT NULL
+    examples:
+      valid: [{created_at: "2026-11-27T09:00:00Z"}]
+      invalid: [{created_at: null}]
+
+  - name: order_total_valid
+    table: orders
+    expression: total_gbp IS NOT NULL
+    examples:
+      valid: [{total_gbp: 12.34}]
+      invalid: [{total_gbp: null}]
+
+  - name: order_lines_present
+    table: orders
+    expression: source = 'demo' OR (size(lines) > 0 AND forall(lines, line -> length(trim(line.sku)) > 0))
+    examples:
+      valid: [{source: platform, lines: [{sku: offer-1}]}, {source: demo, lines: null}]
+      invalid: [{source: platform, lines: []}, {source: platform, lines: [{sku: null}]}]
+
+  - name: order_quantities_positive
+    table: orders
+    expression: source = 'demo' OR forall(lines, line -> line.quantity > 0)
+    examples:
+      valid: [{source: platform, lines: [{quantity: 2}]}, {source: demo, lines: null}]
+      invalid: [{source: platform, lines: [{quantity: 0}]}, {source: platform, lines: [{quantity: null}]}]
+
+  - name: order_item_identity_present
+    table: order_items
+    expression: >-
+      length(trim(order_id)) > 0 AND CASE source
+      WHEN 'demo' THEN length(trim(product_id)) > 0 AND length(trim(seller_id)) > 0
+      WHEN 'platform' THEN length(trim(sku)) > 0 ELSE false END
+    examples:
+      valid:
+        - {source: demo, order_id: order-1, product_id: product-1, seller_id: seller-1}
+        - {source: platform, order_id: order-1, sku: offer-1}
+      invalid:
+        - {source: demo, order_id: order-1, product_id: "", seller_id: seller-1}
+        - {source: platform, order_id: order-1, sku: ""}
+
+  - name: quantity_positive
+    table: order_items
+    expression: quantity > 0
+    examples:
+      valid: [{quantity: 1}]
+      invalid: [{quantity: 0}, {quantity: -2}, {quantity: null}]

@@ -1,4 +1,4 @@
-.PHONY: help test lint up up-demo seed down fetch-data load-demo
+.PHONY: help test lint up up-demo seed down fetch-data load-demo pipeline demo-orders
 
 help:  ## Affiche les commandes
 	@grep -E '^[a-z-]+:.*##' Makefile | sed 's/:.*##/ :/'
@@ -9,23 +9,54 @@ test:  ## Tous les tests hors pile démarrée
 lint:  ## ruff
 	uv run --frozen ruff check .
 
-up:  ## Pile minimale (profil core)
-	docker compose --profile core up -d
+up:  ## Pile minimale et calcul temps réel (profils core et stream)
+	docker compose --profile core --profile stream up -d --wait
 
-seed:  ## Rétablit les comptes et produits de départ (pile démarrée)
+seed:  ## Rétablit les comptes, produits, stocks et hubs de départ (pile démarrée)
 	sh scripts/seed.sh
 
 PROFILE ?= ci
 
-up-demo:  ## Pile complète (profils à venir) et jeu de démonstration complet
+up-demo:  ## Pile complète (le profil obs ne porte encore aucun service) et jeu de démonstration complet
 	docker compose --profile core --profile data --profile stream --profile obs up -d --wait
 	python3 -m data.demo up-demo
 
 fetch-data:  ## Télécharge le jeu de démonstration et vérifie son empreinte SHA-256
 	python3 -m data.demo fetch
 
-load-demo:  ## Charge le jeu de démonstration (catalogue, commandes, stock) : PROFILE=ci ou demo (pile démarrée)
+load-demo:  ## Charge le jeu de démonstration (catalogue, commandes, stock, livraisons) : PROFILE=ci ou demo (pile démarrée)
 	python3 -m data.demo load --profile "$(PROFILE)"
+
+demo-orders: COUNT ?= 40
+demo-orders: override export ENVIRONMENT := local
+demo-orders:  ## Passe des commandes de démonstration via la gateway locale (COUNT)
+	python3 -m data.demo orders --count "$(COUNT)"
+
+STAGES ?= raw staging curated consumption catalog
+
+pipeline: export STAGES := $(STAGES)
+# Avec la valeur par défaut de STAGES, un échec de l'étape catalog (facultative) est signalé sans invalider
+# les données Delta déjà écrites ; demandée explicitement, cette étape reste fatale.
+pipeline: export CATALOG_OPTIONAL := $(if $(filter default file,$(origin STAGES)),1,0)
+pipeline:  ## Exécute les étapes du lakehouse dans l'ordre de STAGES (Hive ne démarre que pour l'étape catalog)
+	@set -eu; \
+	for stage in $$STAGES; do \
+	  case "$$stage" in raw|staging|curated|consumption|catalog) ;; *) echo "étape inconnue : $$stage" >&2; exit 2 ;; esac; \
+	done; \
+	docker compose --profile data up -d --wait minio; \
+	for stage in $$STAGES; do \
+	  if [ "$$stage" = catalog ]; then \
+	    if docker compose --profile core --profile data config --services | grep -qx hive-metastore; then \
+	      docker compose --profile core --profile data up -d --wait hive-metastore \
+	        && docker compose --profile core --profile data run --rm -T batch python -m market_batch catalog \
+	        || { [ "$$CATALOG_OPTIONAL" = 1 ] && echo "ATTENTION : l'étape catalog a échoué ; les étapes de données précédentes ont réussi." >&2; }; \
+	    else \
+	      docker compose --profile data run --rm -T batch python -m market_batch catalog; \
+	    fi; \
+	  else \
+	    docker compose --profile data run --rm -T batch python -m market_batch "$$stage"; \
+	  fi; \
+	done
 
 down:  ## Arrête la pile
 	docker compose --profile core --profile data --profile stream --profile obs down

@@ -1,0 +1,15 @@
+"""Export sans démarrage de PostgreSQL ni Kafka ; LF aussi sous Windows."""
+import json
+from pathlib import Path
+
+from market_delivery.main import app
+
+
+def export(path: Path | None = None) -> None:
+    path = path or Path(__file__).resolve().parents[4] / "contracts/openapi/delivery.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(app.openapi(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+if __name__ == "__main__":
+    export()

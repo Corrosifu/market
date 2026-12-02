@@ -26,6 +26,9 @@ COPY services/inventory/pyproject.toml services/inventory/pyproject.toml
 COPY services/payment/pyproject.toml services/payment/pyproject.toml
 COPY services/delivery/pyproject.toml services/delivery/pyproject.toml
 COPY services/dashboard_api/pyproject.toml services/dashboard_api/pyproject.toml
+COPY simulator/pyproject.toml simulator/pyproject.toml
+COPY data/spark_jobs/streaming/pyproject.toml data/spark_jobs/streaming/pyproject.toml
+COPY data/spark_jobs/batch/pyproject.toml data/spark_jobs/batch/pyproject.toml
 RUN uv sync --frozen --package market-catalog --no-dev --no-install-workspace
 
 # 2. Code : la bibliothèque commune (sans ses tests) et le service seul (ni .env, ni clés, ni code des autres

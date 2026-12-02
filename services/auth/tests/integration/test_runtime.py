@@ -56,7 +56,7 @@ async def check():
         await users.upsert([User(user.principal, user.email, await passwords.hash('temporary-test-password'))])
         await restore_accounts(settings, users, passwords)
         await restore_accounts(settings, users, passwords)
-        for role in ('client', 'seller', 'ops'):
+        for role in ('client', 'seller', 'ops', 'admin', 'catalog_manager', 'analyst', 'logistics', 'customer'):
             email = role + '@market.test'
             restored = await users.by_email(email)
             assert restored.principal.id == uuid5(NAMESPACE_URL, 'market:' + email)
@@ -64,7 +64,8 @@ async def check():
             password = getattr(settings, 'demo_' + role + '_password').get_secret_value()
             assert await passwords.verify(restored.password_hash, password)
         async with engine.connect() as connection:
-            assert (await connection.scalar(text('SELECT count(*) FROM auth.users'))) == 3
+            assert (await connection.scalar(text('SELECT count(*) FROM auth.users'))) == 8
+        assert await users.by_email('service_account@market.test') is None
     finally:
         await restore_accounts(settings, users, passwords)
         await engine.dispose()
@@ -98,7 +99,7 @@ for _ in range(settings.auth_max_failures):
         assert response.status == 401
 with post(email, 'wrong') as response:
     assert response.status == 429 and int(response.headers['Retry-After']) > 0
-for role in ('client', 'seller', 'ops'):
+for role in ('client', 'seller', 'ops', 'admin', 'catalog_manager', 'analyst', 'logistics', 'customer'):
     password = getattr(settings, 'demo_' + role + '_password').get_secret_value()
     with post(role + '@market.test', password) as response:
         assert response.status == 200

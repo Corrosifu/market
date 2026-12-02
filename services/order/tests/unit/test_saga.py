@@ -1,12 +1,20 @@
 import copy
 from datetime import UTC, datetime
 from decimal import Decimal
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
+import httpx
 import pytest
+from market_common.roles import Role
+from market_order.adapters.dependencies import Dependency
+from market_order.adapters.gateways import HttpCatalog
+from market_order.application.ports import Catalog
 from market_order.application.saga import OrderService
+from market_order.config import Settings
 from market_order.domain.models import (
     BodyMismatch,
+    CatalogUnavailable,
     Conflict,
     Line,
     PaymentOutcome,
@@ -16,6 +24,7 @@ from market_order.domain.models import (
     event,
     fingerprint,
 )
+from market_order.main import create_app
 
 
 class MemoryOrders:
@@ -27,19 +36,25 @@ class MemoryOrders:
         self.clock = 0
         self.touched = {}
 
+    async def replay(self, customer_id, key, lines):
+        record = self.keys.get((customer_id, key))
+        if record is None:
+            return None
+        digest, _, reply = record
+        if digest != fingerprint(lines):
+            raise BodyMismatch()
+        if reply is None:
+            raise Conflict()
+        return copy.deepcopy(reply)
+
     async def begin(self, customer_id, key, lines, total, simulate_failure):
-        identity = (customer_id, key)
-        if identity in self.keys:
-            digest, order_id, reply = self.keys[identity]
-            if digest != fingerprint(lines):
-                raise BodyMismatch()
-            if reply is None:
-                raise Conflict()
-            return copy.deepcopy(reply)
+        reply = await self.replay(customer_id, key, lines)
+        if reply is not None:
+            return reply
         saga = Saga(
             str(uuid4()), datetime.now(UTC), customer_id, lines, total, "owner", simulate_failure=simulate_failure
         )
-        self.keys[identity] = (fingerprint(lines), saga.order_id, None)
+        self.keys[(customer_id, key)] = (fingerprint(lines), saga.order_id, None)
         self.sagas[saga.order_id] = copy.deepcopy(saga)
         self.statuses[saga.order_id] = "PENDING"
         self.touched[saga.order_id] = self.clock
@@ -100,12 +115,84 @@ class Payment:
         return self.outcomes.pop(0)
 
 
-def service(*outcomes):
+class EmptyCatalog:
+    async def prices(self, skus):
+        return {}
+
+
+EMPTY_CATALOG = EmptyCatalog()
+
+
+def service(*outcomes, catalog=EMPTY_CATALOG):
     database, inventory, payment = MemoryOrders(), Inventory(), Payment(*outcomes)
-    return OrderService(database, inventory, payment, Decimal("10.00"), 60), database, inventory, payment
+    return (OrderService(database, inventory, payment, Decimal("10.00"), 60, catalog=catalog),
+            database, inventory, payment)
 
 
 LINES = (Line("sku", 2),)
+
+
+@pytest.mark.anyio
+async def test_order_records_catalog_price_and_fixed_price_for_unquoted_sku():
+    catalog = AsyncMock(spec=Catalog)
+    catalog.prices.return_value = {"a": Decimal("7.25")}
+    app, database, _, _ = service(PaymentOutcome.CAPTURED, catalog=catalog)
+
+    result = await app.create("client", "key", (Line("a", 2), Line("unknown", 1)), False)
+
+    assert result.code == 201
+    order, = database.sagas.values()
+    assert order.total == Decimal("24.50")
+    assert {line.sku: line.unit_price_gbp for line in order.lines} == {
+        "a": Decimal("7.25"), "unknown": Decimal("10.00"),
+    }
+    catalog.prices.assert_awaited_once_with(("a", "unknown"))
+
+
+@pytest.mark.anyio
+async def test_order_replays_saved_response_without_calling_unavailable_catalog():
+    catalog = AsyncMock(spec=Catalog)
+    catalog.prices.return_value = {}
+    app, _, inventory, payment = service(PaymentOutcome.CAPTURED, catalog=catalog)
+    result = await app.create("client", "key", LINES, False)
+    assert result.code == 201
+
+    catalog.prices.reset_mock()
+    catalog.prices.side_effect = CatalogUnavailable("catalogue inaccessible")
+    replay = await app.create("client", "key", LINES, False)
+
+    assert replay == result
+    catalog.prices.assert_not_called()
+    assert inventory.calls == ["reserve", "confirm"]
+    assert len(payment.calls) == 1
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("catalog_response", [
+    httpx.ConnectError("catalogue inaccessible"),
+    httpx.Response(200, json={"items": [{"sku": "sku", "amount": "12.50", "currency": "EUR"}]}),
+])
+async def test_catalog_failure_cannot_start_a_saga_or_charge_the_stub_price(catalog_response):
+    calls = []
+
+    async def respond(request):
+        calls.append(request)
+        if isinstance(catalog_response, Exception):
+            raise catalog_response
+        return catalog_response
+
+    repository, inventory, payment = MemoryOrders(), Inventory(), Payment()
+    settings = Settings.model_validate({"ORDERS_DB_PASSWORD": "unit-only", "retry_backoff_seconds": 0})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as catalog_http:
+        catalog = HttpCatalog(Dependency("catalog", str(settings.catalog_url), 1, catalog_http, settings))
+        app = create_app()
+        app.state.service = OrderService(repository, inventory, payment, Decimal("10.00"), 60, catalog=catalog)
+        headers = {"X-User-Id": "user", "X-User-Role": Role.CUSTOMER, "Idempotency-Key": "key"}
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as http:
+            response = await http.post("/v1/orders", json={"lines": [{"sku": "sku", "quantity": 2}]}, headers=headers)
+    assert response.status_code == 503
+    assert len(calls) == (settings.retry_attempts if isinstance(catalog_response, Exception) else 1)
+    assert not (repository.keys or inventory.calls or payment.calls)
 
 
 @pytest.mark.anyio
@@ -152,7 +239,8 @@ async def test_unknown_payment_outcome_keeps_order_pending_until_recovery():
     )
     async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
         dependency = Dependency("payment", "http://payment", 0.01, http, config, clock=lambda: clock[0])
-        app = OrderService(database, inventory, HttpPayment(dependency, "local"), Decimal("10.00"), 60)
+        app = OrderService(database, inventory, HttpPayment(dependency, "local"), Decimal("10.00"), 60,
+                           catalog=EMPTY_CATALOG)
         result = await app.create("client", "key", LINES, False)
         assert result.code == 503 and result.body["status"] == "PENDING"
         assert inventory.calls == ["reserve"] and database.outbox == []
@@ -269,3 +357,207 @@ async def test_released_reservation_replay_never_starts_payment():
     assert len(paths) == 2 and paths[1].endswith("/release")
     assert len(database.outbox) == 1
     assert database.outbox[0]["event_type"] == "OrderCancelled"
+
+
+class SellerInventory(Inventory):
+    async def reserve(self, saga):
+        accepted = await super().reserve(saga)
+        if accepted:
+            saga.lines = tuple(Line(item.sku, item.quantity, "seller-a") for item in saga.lines)
+        return accepted
+
+
+class Delivery:
+    def __init__(self):
+        self.calls = []
+
+    async def create(self, saga):
+        self.calls.append((saga.order_id, saga.customer_id, copy.deepcopy(saga.lines)))
+        return True
+
+
+def shipping_service(delivery, *, seller_present=True):
+    database = MemoryOrders()
+    inventory = SellerInventory() if seller_present else Inventory()
+    payment = Payment(PaymentOutcome.CAPTURED)
+    return (OrderService(database, inventory, payment, Decimal("10.00"), 60, delivery=delivery, catalog=EMPTY_CATALOG),
+            database, inventory, payment)
+
+
+@pytest.mark.anyio
+async def test_shipments_step_creates_one_call_per_order_with_seller_per_line():
+    import json
+
+    import httpx
+    from market_order.adapters.dependencies import Dependency
+    from market_order.adapters.gateways import HttpDelivery, HttpInventory
+    from market_order.config import Settings
+
+    calls = []
+    lines = (Line("a", 1), Line("a", 2), Line("b", 1))
+
+    async def respond(request):
+        calls.append(request)
+        if request.url.path == "/v1/reservations":
+            return httpx.Response(201, json={"status": "RESERVED", "lines": [
+                {"sku": "a", "quantity": 3, "seller_id": "seller-a"},
+                {"sku": "b", "quantity": 1, "seller_id": "seller-b"}]})
+        if request.url.path.endswith("/confirm"):
+            return httpx.Response(204)
+        assert request.url.path == "/v1/shipments"
+        body = json.loads(request.content)
+        return httpx.Response(201, json=[{"id": "shipment-" + seller, "order_id": body["order_id"],
+                                         "seller_id": seller} for seller in ("seller-a", "seller-b")])
+
+    config = Settings.model_validate({"ORDERS_DB_PASSWORD": "unit-only", "delivery_url": "http://delivery"})
+    database, payment = MemoryOrders(), Payment(PaymentOutcome.CAPTURED)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+        app = OrderService(database, HttpInventory(Dependency("inventory", "http://inventory", 1, http, config)),
+                           payment, Decimal("10.00"), 60,
+                           catalog=EMPTY_CATALOG,
+                           delivery=HttpDelivery(Dependency("delivery", config.delivery_url, 1, http, config)))
+        result = await app.create("customer-a", "key", lines, False)
+        assert result.code == 201 and result.body["status"] == "CONFIRMED"
+        replay = await app.create("customer-a", "key", lines, False)
+        assert replay == result
+    shipments = [request for request in calls if request.url.path == "/v1/shipments"]
+    assert len(shipments) == 1 and len(calls) == 3
+    body = json.loads(shipments[0].content)
+    assert body == {"order_id": result.body["id"], "customer_id": "customer-a", "lines": [
+        {"sku": "a", "quantity": 1, "seller_id": "seller-a"},
+        {"sku": "a", "quantity": 2, "seller_id": "seller-a"},
+        {"sku": "b", "quantity": 1, "seller_id": "seller-b"}]}
+    assert [item.seller_id for item in database.sagas[result.body["id"]].lines] == ["seller-a", "seller-a", "seller-b"]
+    assert len(database.outbox) == 1 and database.outbox[0]["event_type"] == "OrderConfirmed"
+
+
+@pytest.mark.anyio
+async def test_delivery_unavailable_after_capture_keeps_order_pending_until_recovery():
+    import httpx
+    from market_order.adapters.dependencies import Dependency
+    from market_order.adapters.gateways import HttpDelivery
+    from market_order.config import Settings
+
+    requests, available, clock = [], [False], [0.0]
+
+    async def respond(request):
+        import json
+
+        requests.append(request)
+        if not available[0]:
+            raise httpx.ConnectError("delivery indisponible")
+        body = json.loads(request.content)
+        return httpx.Response(201, json=[{"id": "shipment", "order_id": body["order_id"], "seller_id": "seller-a"}])
+
+    config = Settings.model_validate({"ORDERS_DB_PASSWORD": "unit-only", "retry_backoff_seconds": 0})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+        dependency = Dependency("delivery", "http://delivery", .1, http, config, clock=lambda: clock[0])
+        app, database, inventory, payment = shipping_service(HttpDelivery(dependency))
+        result = await app.create("customer-a", "key", LINES, False)
+        order_id = result.body["id"]
+        assert result.code == 503 and result.body["status"] == "PENDING"
+        assert database.sagas[order_id].step == Step.SHIPPING
+        assert inventory.calls == ["reserve", "confirm"] and len(payment.calls) == 1 and database.outbox == []
+        assert len(requests) == config.retry_attempts
+        available[0], clock[0], database.clock = True, 6, 61
+        assert await app.recover_once()
+        assert database.statuses[order_id] == "CONFIRMED"
+        assert inventory.calls == ["reserve", "confirm"] and len(payment.calls) == 1
+        assert len(database.outbox) == 1 and database.outbox[0]["event_type"] == "OrderConfirmed"
+        assert not await app.recover_once()
+        assert await app.create("customer-a", "key", LINES, False) == result
+        assert len(requests) == config.retry_attempts + 1
+        assert all(request.content == requests[0].content for request in requests)
+
+
+@pytest.mark.anyio
+async def test_empty_delivery_url_skips_step_in_local_and_refuses_start_elsewhere(caplog):
+    from market_order.config import Settings
+    from pydantic import ValidationError
+
+    config = Settings.model_validate({"ORDERS_DB_PASSWORD": "unit-only", "environment": "local", "delivery_url": ""})
+    assert config.delivery_url == "" and config.delivery_timeout_seconds == 1
+    app, database, inventory, _ = service(PaymentOutcome.CAPTURED)
+    reply = await app.create("customer-a", "key", LINES, False)  # Vendeur absent : permis seulement si étape inactive.
+    assert reply.body["status"] == "CONFIRMED" and len(database.outbox) == 1
+    assert inventory.calls == ["reserve", "confirm"] and "DELIVERY_URL vide" in caplog.text
+    with pytest.raises(ValidationError, match="DELIVERY_URL"):
+        Settings.model_validate({"ORDERS_DB_PASSWORD": "unit-only", "environment": "production", "delivery_url": " "})
+    assert Settings.model_validate({"ORDERS_DB_PASSWORD": "unit-only", "environment": "production",
+                                    "delivery_url": "http://delivery"}).delivery_url == "http://delivery"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("status", [409, 422])
+async def test_delivery_4xx_keeps_shipping_pending_without_retry_or_breaker_failure(status, caplog):
+    import httpx
+    from market_common.resilience import CircuitState
+    from market_order.adapters.dependencies import Dependency
+    from market_order.adapters.gateways import HttpDelivery
+    from market_order.config import Settings
+
+    calls = []
+
+    async def respond(request):
+        calls.append(request)
+        return httpx.Response(status)
+
+    config = Settings.model_validate({"ORDERS_DB_PASSWORD": "unit-only", "retry_backoff_seconds": 0})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+        dependency = Dependency("delivery", "http://delivery", .1, http, config)
+        app, database, inventory, payment = shipping_service(HttpDelivery(dependency))
+        reply = await app.create("customer-a", "key", LINES, False)
+        for _ in range(config.breaker_failure_threshold - 1):
+            database.clock += 61
+            assert await app.recover_once()
+        assert len(calls) == config.breaker_failure_threshold
+        assert dependency.breaker.state == CircuitState.CLOSED
+        assert database.sagas[reply.body["id"]].step == Step.SHIPPING and not database.outbox
+        assert inventory.calls == ["reserve", "confirm"] and len(payment.calls) == 1
+        assert any(record.levelname == "ERROR" and str(status) in record.message for record in caplog.records)
+
+
+@pytest.mark.anyio
+async def test_missing_seller_keeps_shipping_pending_without_calling_delivery(caplog):
+    delivery = Delivery()
+    app, database, inventory, payment = shipping_service(delivery, seller_present=False)
+    reply = await app.create("customer-a", "key", LINES, False)
+    assert reply.code == 503 and reply.body["status"] == "PENDING"
+    assert database.sagas[reply.body["id"]].step == Step.SHIPPING
+    database.clock = 61
+    assert await app.recover_once()
+    assert not delivery.calls and not database.outbox
+    assert inventory.calls == ["reserve", "confirm"] and len(payment.calls) == 1
+    assert any(record.levelname == "ERROR" and "vendeur" in record.message.lower() for record in caplog.records)
+
+
+@pytest.mark.anyio
+async def test_duplicate_shipment_ids_cannot_confirm_a_multi_seller_order():
+    import json
+
+    import httpx
+    from market_order.adapters.dependencies import Dependency
+    from market_order.adapters.gateways import HttpDelivery
+    from market_order.config import Settings
+
+    class DistinctInventory(SellerInventory):
+        async def reserve(self, saga):
+            result = await super().reserve(saga)
+            saga.lines = tuple(Line(item.sku, item.quantity, "seller-" + item.sku) for item in saga.lines)
+            return result
+
+    async def respond(request):
+        body = json.loads(request.content)
+        return httpx.Response(201, json=[{"id": "same-shipment", "order_id": body["order_id"],
+                                         "seller_id": seller} for seller in ("seller-a", "seller-b")])
+
+    config = Settings.model_validate({"ORDERS_DB_PASSWORD": "unit-only"})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+        database, inventory, payment = MemoryOrders(), DistinctInventory(), Payment(PaymentOutcome.CAPTURED)
+        app = OrderService(database, inventory, payment, Decimal("10.00"), 60,
+                           catalog=EMPTY_CATALOG,
+                           delivery=HttpDelivery(Dependency("delivery", "http://delivery", 1, http, config)))
+        result = await app.create("customer", "key", (Line("a", 1), Line("b", 1)), False)
+    assert result.code == 503 and result.body["status"] == "PENDING"
+    assert database.sagas[result.body["id"]].step == Step.SHIPPING and not database.outbox
+    assert inventory.calls == ["reserve", "confirm"] and len(payment.calls) == 1

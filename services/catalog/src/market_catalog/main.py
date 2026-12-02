@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from market_common import configure_logging, configure_uvicorn_logging, health_router
 from pymongo.monitoring import CommandListener
 
+from market_catalog.adapters.inventory import InventoryClient
 from market_catalog.adapters.mongo import open_catalog
 from market_catalog.api import rest
 from market_catalog.api.graphql import graphql_router
@@ -18,8 +19,13 @@ from market_catalog.domain.model import (
     CatalogError,
     InvalidRequest,
     NotASeller,
+    ProductConflict,
+    ProductCreationFailed,
+    ProductManagementUnavailable,
     ProductRejected,
+    Unauthenticated,
     UnknownCategory,
+    UnknownProduct,
     UnknownSeller,
 )
 from market_catalog.settings import CatalogSettings
@@ -32,6 +38,11 @@ STATUS_OF: dict[type[CatalogError], int] = {
     ProductRejected: 422,
     NotASeller: 403,
     UnknownSeller: 403,
+    Unauthenticated: 401,
+    UnknownProduct: 404,
+    ProductConflict: 409,
+    ProductCreationFailed: 503,
+    ProductManagementUnavailable: 503,
 }
 
 
@@ -53,10 +64,12 @@ def create_app(settings: CatalogSettings | None = None, *,
             catalog, schemas = opened
             await load_fixtures_if_empty(catalog, environment=settings.environment)
             app.state.catalog = catalog
-            app.state.categories = frozenset(schemas)
+            app.state.category_schemas = schemas
             yield
 
     app = FastAPI(title="Market catalog", version="0.1.0", lifespan=lifespan)
+    app.state.inventory = InventoryClient(settings.inventory_url)
+    app.state.low_stock_threshold = settings.low_stock_threshold
     app.add_exception_handler(CatalogError, _catalog_error)
 
     async def mongo_ready() -> bool:

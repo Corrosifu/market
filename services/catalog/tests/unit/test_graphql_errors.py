@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from market_catalog.domain.model import Product, Seller
 from market_catalog.main import create_app
 from market_catalog.settings import MAX_PAGE_SIZE, CatalogSettings
+from market_common.roles import Role
 from pydantic import SecretStr
 from pymongo.errors import ServerSelectionTimeoutError
 
@@ -16,7 +17,9 @@ INTERNAL_DETAIL = "mongo-interne.example:27017 Timeout, topology description"
 
 
 class BrokenCatalog:
-    async def list_products(self, *, category: str | None, first: int) -> list[Product]:
+    async def list_products(
+        self, *, category: str | None, first: int, include_archived: bool = False, q: str | None = None,
+    ) -> list[Product]:
         raise ServerSelectionTimeoutError(INTERNAL_DETAIL)
 
     async def insert_product(self, product: Product) -> None:
@@ -62,3 +65,28 @@ def test_input_errors_stay_readable(client: TestClient) -> None:
 
     assert f"entre 1 et {MAX_PAGE_SIZE}" in out_of_bound["errors"][0]["message"]
     assert "String" in wrong_type["errors"][0]["message"]
+
+
+def test_anonymous_archived_product_reads_are_forbidden(client: TestClient) -> None:
+    response = client.get("/v1/catalog/products", params={"include_archived": True})
+    assert response.status_code == 403
+    body = query(client, "{ products(includeArchived: true) { id } }")
+    assert body["data"] is None
+    assert body["errors"][0]["extensions"]["code"] == "FORBIDDEN"
+
+
+@pytest.mark.parametrize("operation", [
+    'updateProduct(id: "absent", input: {title: null}) { id }',
+    'archiveProduct(id: "absent") { id status }',
+    'restoreProduct(id: "absent") { id status }',
+    'deleteProduct(id: "absent")',
+])
+def test_management_mutations_report_authentication_and_role_errors(client: TestClient, operation: str) -> None:
+    query_body = {"query": "mutation { " + operation + " }"}
+    anonymous = client.post("/v1/catalog/graphql", json=query_body)
+    customer = client.post("/v1/catalog/graphql", json=query_body, headers={
+        "X-User-Role": Role.CUSTOMER, "X-User-Id": "reader",
+    })
+    assert anonymous.status_code == customer.status_code == 200
+    assert anonymous.json()["errors"][0]["extensions"]["code"] == "UNAUTHENTICATED"
+    assert customer.json()["errors"][0]["extensions"]["code"] == "FORBIDDEN"

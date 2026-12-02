@@ -23,15 +23,19 @@ def test_product_creation_declares_its_refusals() -> None:
         content: dict[str, object] = responses[code]["content"]["application/json"]["schema"]  # type: ignore[index]
         return content
 
-    assert set(responses) >= {"201", "403", "422"}
-    assert schema("403") == {"$ref": "#/components/schemas/ErrorOut"}
+    assert set(responses) >= {"201", "401", "403", "422", "503"}
+    for code in ("401", "403", "503"):
+        assert schema(code) == {"$ref": "#/components/schemas/ErrorOut"}
     assert schema("422") == {"anyOf": [{"$ref": "#/components/schemas/ErrorOut"},
                                        {"$ref": "#/components/schemas/HTTPValidationError"}]}
-    assert {"ErrorOut", "HTTPValidationError"} <= set(spec["components"]["schemas"])
+    schemas = spec["components"]["schemas"]
+    assert {"ErrorOut", "HTTPValidationError"} <= set(schemas)
+    assert {"price_gbp", "initial_stock"} <= set(schemas["ProductIn"]["required"])
 
 
 def test_contract_exposes_business_routes_under_v1_only() -> None:
     paths = set(json.loads(CONTRACT.read_text(encoding="utf-8"))["paths"])
 
-    assert {"/v1/catalog/products", "/v1/catalog/graphql", "/healthz", "/readyz"} <= paths
+    assert {"/v1/catalog/products", "/v1/catalog/products/{id}", "/v1/catalog/graphql",
+            "/healthz", "/readyz"} <= paths
     assert all(p.startswith("/v1/") or p in {"/healthz", "/readyz"} for p in paths)

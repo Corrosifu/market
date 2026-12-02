@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from market_common import configure_logging, configure_uvicorn_logging, health_router
 
 from market_order.adapters.dependencies import Dependency
-from market_order.adapters.gateways import HttpInventory, HttpPayment
+from market_order.adapters.gateways import HttpCatalog, HttpDelivery, HttpInventory, HttpPayment
 from market_order.adapters.kafka import KafkaPublisher
 from market_order.adapters.postgres import PostgresOrders
 from market_order.api.routes import router
@@ -39,7 +39,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine = create_engine(settings)
     http = httpx.AsyncClient(trust_env=False)
     publisher = KafkaPublisher(settings.kafka_bootstrap_servers, settings.kafka_delivery_timeout_seconds)
-    repository = PostgresOrders(engine)
+    repository = PostgresOrders(engine, settings)
     service = OrderService(
         repository,
         HttpInventory(
@@ -51,6 +51,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         ),
         settings.order_stub_unit_price_gbp,
         settings.saga_stuck_seconds,
+        delivery=(HttpDelivery(Dependency("delivery", settings.delivery_url, settings.delivery_timeout_seconds,
+                                          http, settings)) if settings.delivery_url else None),
+        catalog=HttpCatalog(
+            Dependency("catalog", str(settings.catalog_url), settings.catalog_timeout_seconds, http, settings)
+        ),
     )
     app.state.orders, app.state.service = repository, service
     stop = asyncio.Event()

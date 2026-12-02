@@ -2,8 +2,8 @@
 from uuid import UUID
 
 from market_auth.config import Settings
-from market_auth.domain.identity import Principal, Role, User
-from sqlalchemy import CheckConstraint, String, Text, select, text
+from market_auth.domain.identity import ACCOUNT_ROLES, Principal, Role, User, UserSummary
+from sqlalchemy import CheckConstraint, String, Text, column, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -16,7 +16,7 @@ class Base(DeclarativeBase):
 class UserRecord(Base):
     __tablename__ = "users"
     __table_args__ = (
-        CheckConstraint("role IN ('client', 'seller', 'ops')", name="users_role"),
+        CheckConstraint(column("role").in_([role.value for role in ACCOUNT_ROLES]), name="users_role"),
         {"schema": "auth"},
     )
 
@@ -41,6 +41,12 @@ class PostgresUsers:
             if record is None:
                 return None
             return User(Principal(record.id, Role(record.role)), record.email, record.password_hash)
+
+    async def list_users(self) -> list[UserSummary]:
+        query = select(UserRecord.id, UserRecord.email, UserRecord.role).order_by(UserRecord.email)
+        async with self.sessions() as session:
+            rows = await session.execute(query)
+            return [UserSummary(user_id, email, Role(role)) for user_id, email, role in rows.tuples()]
 
     async def upsert(self, users: list[User]) -> None:
         query = insert(UserRecord).values([

@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://market.local/events/HubSaturationAlert.v1.json",
+  "title": "HubSaturationAlert.v1",
+  "description": "Topic Kafka hubs.alerts, clé hub_id. L'identifiant est calculé par UUIDv5 (NAMESPACE_URL) à partir de market:hub-alert:<hub_id>:<numéro de franchissement>. Le numéro croît même après le seed. Une republication conserve le même identifiant.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "event_type",
+    "occurred_at",
+    "schema_version",
+    "payload"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "const": "HubSaturationAlert"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "(Z|\\+00:00)$"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hub_id",
+        "occupancy",
+        "threshold"
+      ],
+      "properties": {
+        "hub_id": {
+          "type": "string"
+        },
+        "occupancy": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Rapport entre la présence physique et la capacité"
+        },
+        "threshold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "present": {
+          "type": "integer"
+        },
+        "capacity": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "window_start": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|\\+00:00)$"
+        },
+        "window_end": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|\\+00:00)$"
+        }
+      }
+    }
+  }
+}

@@ -3,12 +3,15 @@ import asyncio
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from market_auth.domain.identity import InvalidCredentials, Principal, User, normalize_email
+from market_auth.domain.identity import InvalidCredentials, Principal, User, UserSummary, normalize_email
 from market_auth.domain.throttle import FailureLimiter
+from market_common.roles import SERVICE_ACCOUNTS, has_role
 
 
 class Users(Protocol):
     async def by_email(self, email: str) -> User | None: ...
+
+    async def list_users(self) -> list[UserSummary]: ...
 
     async def upsert(self, users: list[User]) -> None: ...
 
@@ -46,6 +49,8 @@ class LoginService:
             async with state.lock:
                 self.limiter.check(email)
                 user = await self.users.by_email(email)
+                if user is not None and has_role(user.principal.role, SERVICE_ACCOUNTS):
+                    user = None
                 valid = await self.passwords.verify(user.password_hash if user else None, password)
                 if not valid or user is None:
                     self.limiter.failed(email)

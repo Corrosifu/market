@@ -12,13 +12,27 @@ Contrat OpenAPI généré par FastAPI, exporté dans `contracts/openapi/catalog.
 
 | Route | Rôle |
 |---|---|
-| `GET /v1/catalog/products?category=&first=` | Liste triée par identifiant. `first` dans [1, 50] (défaut 20), `category` = nom simple (`^[a-z][a-z0-9_]{0,63}$`). Hors bornes : 422. |
-| `POST /v1/catalog/products` | Création réservée au rôle `seller` (`X-User-Role`), rattachée au vendeur `X-User-Id`. Autre rôle ou vendeur inconnu : 403 ; document refusé par le schéma de sa catégorie : 422. |
-| `POST /v1/catalog/graphql` | `products(category, first)` : `id`, `title`, `category`, `description`, `sellerId`, `attributes`, `seller { id name }`. |
+| `GET /v1/catalog/products?category=&first=` | Liste publique triée par identifiant. `first` dans [1, 50] (défaut 20), `category` = nom simple (`^[a-z][a-z0-9_]{0,63}$`). `include_archived=true` exige un rôle de gestion du catalogue. |
+| `GET /v1/catalog/products/{id}` | Détail public, avec accès aux produits inactifs pour les rôles de gestion du catalogue. |
+| `POST /v1/catalog/products` | `admin`, `catalog_manager` et son alias `seller`. Requiert `price_gbp` (chaîne décimale positive à deux décimales) et `initial_stock` (entier positif ou nul). Identité absente → 401, rôle insuffisant ou vendeur inconnu → 403, produit invalide → 422, échec de publication → 503. |
+| `POST /v1/catalog/graphql` | Requêtes publiques `products(category, first, includeArchived)` et `product(id)`. La mutation `createProduct(input)` applique les mêmes droits et la même saga que REST. |
 | `GET /healthz`, `GET /readyz` | Vivacité ; préparation avec sonde MongoDB (`ping`). |
 
 `X-User-Role` et `X-User-Id` sont posés par NGINX après `auth_request` (valeurs du client écrasées). Le service leur
 fait confiance **uniquement** parce qu'aucun de ses ports n'est publié hors du réseau compose.
+
+En lecture, le prix est tiré des offres en GBP. Le stock est lu en groupe. REST et GraphQL exposent
+`availability` avec les valeurs `available`, `low` ou `out_of_stock`. Le champ vaut `null` si le SKU
+est absent ou inconnu, ou si l'inventaire est indisponible. La quantité en stock reste interne.
+`in_stock` (GraphQL `inStock`) est conservé pour compatibilité. Les anciens produits sans statut sont
+considérés comme actifs.
+
+`LOW_STOCK_THRESHOLD` (entier positif ou nul, défaut 5) est une **hypothèse à valider**.
+Un stock strictement positif et inférieur ou égal à ce seuil est classé `low`.
+
+À la création, le catalogue enregistre le produit inactif et l'offre en GBP, puis demande à l'inventaire
+d'enregistrer le stock pour le vendeur. Il active ensuite le produit. En cas d'échec, il retire le stock
+au mieux et supprime le produit et l'offre. Un arrêt avant l'activation laisse le produit invisible du public.
 
 Bornes (constantes de `market_catalog/settings.py`) : taille de page 50, GraphQL profondeur 5, 1000 jetons, 10 alias.
 Le GraphQL n'accepte ni GET ni envoi de fichiers et n'expose pas d'IDE. Les champs d'introspection (`__schema`)
@@ -40,9 +54,10 @@ Aucune entrée n'est transmise telle quelle à MongoDB : les filtres sont constr
 
 ## Données de départ
 
-Au démarrage, si `products` est vide **et** `ENVIRONMENT=local`, le service charge ses fixtures : le vendeur de
-`seller@market.test` (identifiant `uuid5(NAMESPACE_URL, "market:seller@market.test")`, égal au `sub` émis par
-`auth`), 12 produits (6 `electronics`, 6 `books`) et une offre par produit. Identifiants `uuid5` stables.
+Au démarrage, si `products` est vide **et** `ENVIRONMENT=local`, le service charge ses fixtures : les vendeurs de
+`seller@market.test`, `catalog_manager@market.test` et `admin@market.test` (identifiants
+`uuid5(NAMESPACE_URL, "market:<email>")`, égaux aux `sub` émis par `auth`), 12 produits (6 `electronics`, 6 `books`)
+et une offre par produit.
 
 `python -m market_catalog.seed` les rétablit de façon idempotente (remplacement par identifiant, sans toucher aux
 autres documents) ; refusé avec le code 2, sans rien écrire, si `ENVIRONMENT` n'est pas `local`.
@@ -50,7 +65,7 @@ autres documents) ; refusé avec le code 2, sans rien écrire, si `ENVIRONMENT` 
 ## Lancement
 
 Variables : `ENVIRONMENT` (défaut `local`), `MONGO_URL` (obligatoire, ex. `mongodb://mongo:27017/market` ; la base
-est celle de l'URL, sinon `catalog`). `LOG_LEVEL` optionnel. Journaux JSON sur la sortie standard, uvicorn compris.
+est celle de l'URL, sinon `catalog`), `INVENTORY_URL` (défaut `http://inventory:8000`) et `LOG_LEVEL` (optionnel). Journaux JSON sur la sortie standard, uvicorn compris.
 
 - Local, contre le MongoDB de la pile `core` (`make up`) :
   `MONGO_URL=mongodb://127.0.0.1:27017/catalog uv run uvicorn --factory market_catalog.main:create_app --port 8000`

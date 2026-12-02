@@ -1,4 +1,4 @@
-# Charte graphique de Market
+# Charte graphique de Market (marque phileas)
 
 Direction : **utilitaire calme**, une interface silencieuse à accent unique. Base : le système de design open source *apple-design-system* (rukkiecodes, licence MIT), inspiré des principes de design minimaliste de produit, adapté au web et à l'accessibilité. Aucun lien avec une marque : aucun logo, aucune mise en page copiée. Choix motivé : l'interface sert à décider et à surveiller en direct, la lisibilité d'un état prime sur l'effet.
 
@@ -6,7 +6,7 @@ Source unique des valeurs : `frontend/src/styles/tokens.css`. Cette charte expli
 
 ## Principes
 1. **Un message par écran.** Un titre, une action principale. L'écran opérations est organisé autour d'une décision : « quel hub risque la saturation ? ».
-2. **Un seul accent.** Bleu d'action `#0066cc`. Gris structurels. Vert, ambre et rouge sont réservés aux statuts (hub normal, proche du seuil, saturé ; flux sain, vieillissant, arrêté), jamais décoratifs.
+2. **Un seul accent.** Brique d'action `#c2401f` (orange de la marque phileas ; lien `#b23a17`). Le seul bleu autorisé est l'anneau de focus clavier `#0071e3`. Gris structurels. Vert, ambre et rouge sont réservés aux statuts (hub normal, proche du seuil, saturé ; flux sain, vieillissant, arrêté), jamais décoratifs.
 3. **Boutons en pastille.** Actions principales, champs de recherche et filtres : rayon `--radius-pill`. Un seul bouton principal (accent plein) par vue, les autres en contour.
 4. **Pas d'ombre de structure.** La profondeur vient du changement de surface (blanc, gris clair, gris très clair) et de filets de 1 px. Seule ombre : `--shadow-media`, sous une image héros ou produit.
 5. **Trois graisses : 400, 600, 700.** Corps 400, libellés 600, titres 700. La graisse 500 est interdite. Titres à interligne serré et léger resserrement.
@@ -26,6 +26,9 @@ Source unique des valeurs : `frontend/src/styles/tokens.css`. Cette charte expli
 | Statuts | `--color-ok`, `--color-warn`, `--color-critical` (+ `-soft`) | sens uniquement |
 
 Écarts par rapport au système d'origine, volontaires : le texte secondaire et les couleurs de statut sont plus sombres en mode clair, parce que les valeurs d'origine n'atteignent pas 4,5:1 sur fond blanc ; la police est celle du système (pas de police externe). Règle : contraste texte/fond ≥ 4,5:1 ; une information n'est **jamais portée par la couleur seule** (ajouter un libellé : « Saturé 92 % »).
+
+## Marque phileas
+Nom affiché **phileas** (minuscules, police système, graisse 600, interlettrage -0,03em) ; dépôt et documentation restent « Market ». Logo : tuile arrondie (rayon 25 %) en dégradé « aube » `--brand-dawn` (`#ffc7a8`, `#ff8f62`, `#f0622f`, 135°) portant un φ blanc géométrique dessiné en SVG (cercle, barre verticale, rotation -8°), sans police. Icône et favicon = la tuile seule. L'aube sert la mise en avant (logo, bannière) et jamais de fond à du petit texte. Rayons : champs et cartes 14 à 20 px, tuiles de mise en avant 30 px, boutons et puces en pastille.
 
 ## Composants
 - **Boutons** : pastille, cible ≥ 44 px, focus visible (anneau `--color-accent-focus`).

@@ -1,17 +1,20 @@
 """Sélection déterministe et correspondance explicite vers les collections du catalogue."""
 import csv
 import json
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
 from data.demo.errors import DatasetError
+from data.demo.image_package import ImageRef
 
 CREATED_AT = "2026-05-01T00:00:00Z"
 CI_ORDERS = 300
 PREFIXES = {"sellers": "SELLER_SYN_", "products": "PRD_", "offers": "OFFER_SYN_"}
+NON_PRODUCT_TITLES = {"packing charge", "high resolution image"}
 Document = dict[str, Any]
 
 
@@ -25,10 +28,27 @@ class CatalogData:
         return {"orders": len(self.order_ids), "order_items": self.order_items,
                 **{name: len(rows) for name, rows in self.documents.items()}}
 
+    def attach_images(self, images: Mapping[str, list[ImageRef]]) -> None:
+        for product in self.documents["products"]:
+            photos = images.get(product["_id"])
+            if photos and product["title"].strip().casefold() not in NON_PRODUCT_TITLES:
+                product["images"] = photos
+
+
+def iter_csv_rows(root: Path, name: str) -> Iterator[dict[str, str]]:
+    with (root / "tables" / f"{name}.csv").open(encoding="utf-8-sig", newline="") as stream:
+        yield from csv.DictReader(stream)
+
 
 def csv_rows(root: Path, name: str) -> list[dict[str, str]]:
-    with (root / "tables" / f"{name}.csv").open(encoding="utf-8-sig", newline="") as stream:
-        return list(csv.DictReader(stream))
+    return list(iter_csv_rows(root, name))
+
+
+def utc_timestamp(value: str) -> str:
+    stamp = datetime.fromisoformat(value)
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=UTC)
+    return stamp.astimezone(UTC).isoformat()
 
 
 def seller_document(row: Mapping[str, str]) -> Document:

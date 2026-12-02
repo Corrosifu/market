@@ -1,0 +1,1662 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "Market Dashboard API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "tags": [
+          "santé"
+        ],
+        "summary": "Healthz",
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Healthz Healthz Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "tags": [
+          "santé"
+        ],
+        "summary": "Readyz",
+        "operationId": "readyz_readyz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dashboard/overview": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Overview",
+        "operationId": "overview_v1_dashboard_overview_get",
+        "parameters": [
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Identité requise",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rôle insuffisant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source indisponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dashboard/orders": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Orders",
+        "operationId": "orders_v1_dashboard_orders_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_OrderItem_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Identité requise",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rôle insuffisant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source indisponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paramètres invalides",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dashboard/hubs": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Hubs",
+        "operationId": "hubs_v1_dashboard_hubs_get",
+        "parameters": [
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hubs"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Identité requise",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rôle insuffisant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source indisponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dashboard/shipments/delays": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Delays",
+        "operationId": "delays_v1_dashboard_shipments_delays_get",
+        "parameters": [
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delays"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Identité requise",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rôle insuffisant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source indisponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dashboard/stock": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Stock",
+        "operationId": "stock_v1_dashboard_stock_get",
+        "parameters": [
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_StockItem_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Identité requise",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rôle insuffisant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source indisponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dashboard/services": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Services",
+        "operationId": "services_v1_dashboard_services_get",
+        "parameters": [
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Services"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Identité requise",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rôle insuffisant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dashboard/access": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Access",
+        "operationId": "access_v1_dashboard_access_get",
+        "parameters": [
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Access"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Identité requise",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rôle insuffisant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dashboard/stream": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Stream",
+        "operationId": "stream_v1_dashboard_stream_get",
+        "parameters": [
+          {
+            "name": "once",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Une seule trame si 1",
+              "default": false,
+              "title": "Once"
+            },
+            "description": "Une seule trame si 1"
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trames SSE avec data_age_seconds, stale_after_seconds, hubs, delays, stream et alerts. Le flux se ferme après la durée maximale configurée.",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "contentMediaType": "application/json",
+                      "contentSchema": {
+                        "$ref": "#/components/schemas/StreamEvent"
+                      }
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Identité requise",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rôle insuffisant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paramètres invalides",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Access": {
+        "properties": {
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Roles"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/AccessRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "roles",
+          "rows"
+        ],
+        "title": "Access"
+      },
+      "AccessRow": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "allowed": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Allowed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action",
+          "allowed"
+        ],
+        "title": "AccessRow"
+      },
+      "Alert": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "stock",
+              "hub_saturation",
+              "delay",
+              "payment",
+              "spike"
+            ],
+            "title": "Kind"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "warning",
+              "info"
+            ],
+            "title": "Severity"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Since"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "severity",
+          "message",
+          "since"
+        ],
+        "title": "Alert"
+      },
+      "DashboardError": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "trace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trace Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "trace_id"
+        ],
+        "title": "DashboardError"
+      },
+      "Delays": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ShipmentDelay"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "threshold_minutes": {
+            "type": "integer",
+            "title": "Threshold Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "threshold_minutes"
+        ],
+        "title": "Delays"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HourlyOrders": {
+        "properties": {
+          "hour": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Hour"
+          },
+          "orders": {
+            "type": "integer",
+            "title": "Orders"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hour",
+          "orders"
+        ],
+        "title": "HourlyOrders"
+      },
+      "Hub": {
+        "properties": {
+          "hub_id": {
+            "type": "string",
+            "title": "Hub Id"
+          },
+          "capacity": {
+            "type": "integer",
+            "title": "Capacity"
+          },
+          "held": {
+            "type": "integer",
+            "title": "Held"
+          },
+          "fill_percent": {
+            "type": "number",
+            "title": "Fill Percent"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "SATURATED"
+            ],
+            "title": "Status"
+          },
+          "live": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HubLive"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "hub_id",
+          "capacity",
+          "held",
+          "fill_percent",
+          "status",
+          "live"
+        ],
+        "title": "Hub"
+      },
+      "HubLive": {
+        "properties": {
+          "occupied": {
+            "type": "integer",
+            "title": "Occupied"
+          },
+          "capacity": {
+            "type": "integer",
+            "title": "Capacity"
+          },
+          "occupancy_percent": {
+            "type": "number",
+            "title": "Occupancy Percent"
+          },
+          "saturated": {
+            "type": "boolean",
+            "title": "Saturated"
+          },
+          "window_end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Window End"
+          },
+          "age_seconds": {
+            "type": "number",
+            "title": "Age Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "occupied",
+          "capacity",
+          "occupancy_percent",
+          "saturated",
+          "window_end",
+          "age_seconds"
+        ],
+        "title": "HubLive"
+      },
+      "Hubs": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Hub"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "saturation_threshold_percent": {
+            "type": "number",
+            "title": "Saturation Threshold Percent"
+          },
+          "live_stale_after_seconds": {
+            "type": "integer",
+            "title": "Live Stale After Seconds"
+          },
+          "data_age_seconds": {
+            "type": "number",
+            "title": "Data Age Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "saturation_threshold_percent",
+          "live_stale_after_seconds",
+          "data_age_seconds"
+        ],
+        "title": "Hubs"
+      },
+      "OrderItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "status_label": {
+            "type": "string",
+            "title": "Status Label"
+          },
+          "total_gbp": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "title": "Total Gbp"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "customer_ref": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{12}$",
+            "title": "Customer Ref"
+          },
+          "items_count": {
+            "type": "integer",
+            "title": "Items Count"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/OrderItemLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "status_label",
+          "total_gbp",
+          "created_at",
+          "customer_ref",
+          "items_count",
+          "lines"
+        ],
+        "title": "OrderItem"
+      },
+      "OrderItemLine": {
+        "properties": {
+          "sku": {
+            "type": "string",
+            "title": "Sku"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Quantity"
+          },
+          "unit_price_gbp": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+\\.\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price Gbp"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sku",
+          "quantity",
+          "title"
+        ],
+        "title": "OrderItemLine"
+      },
+      "OrderStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "CONFIRMED",
+          "CANCELLED"
+        ]
+      },
+      "Overview": {
+        "properties": {
+          "orders_today": {
+            "type": "integer",
+            "title": "Orders Today"
+          },
+          "orders_total": {
+            "type": "integer",
+            "title": "Orders Total"
+          },
+          "revenue_gbp": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "title": "Revenue Gbp"
+          },
+          "average_basket_gbp": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "title": "Average Basket Gbp"
+          },
+          "saturated_hubs": {
+            "type": "integer",
+            "title": "Saturated Hubs"
+          },
+          "delayed_shipments": {
+            "type": "integer",
+            "title": "Delayed Shipments"
+          },
+          "out_of_stock_rate_percent": {
+            "type": "number",
+            "title": "Out Of Stock Rate Percent"
+          },
+          "payment_failure_rate_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Failure Rate Percent"
+          },
+          "hourly": {
+            "items": {
+              "$ref": "#/components/schemas/HourlyOrders"
+            },
+            "type": "array",
+            "title": "Hourly"
+          },
+          "stock_tension": {
+            "items": {
+              "$ref": "#/components/schemas/StockTension"
+            },
+            "type": "array",
+            "title": "Stock Tension",
+            "description": "Liste complète des produits en tension, par rupture estimée croissante, puis par stock croissant. Les produits sans vente figurent en fin de liste."
+          },
+          "sales_window_hours": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Sales Window Hours"
+          },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/Alert"
+            },
+            "type": "array",
+            "title": "Alerts"
+          },
+          "data_age_seconds": {
+            "type": "number",
+            "title": "Data Age Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "orders_today",
+          "orders_total",
+          "revenue_gbp",
+          "average_basket_gbp",
+          "saturated_hubs",
+          "delayed_shipments",
+          "out_of_stock_rate_percent",
+          "payment_failure_rate_percent",
+          "hourly",
+          "stock_tension",
+          "sales_window_hours",
+          "alerts",
+          "data_age_seconds"
+        ],
+        "title": "Overview"
+      },
+      "Page_OrderItem_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "Page[OrderItem]"
+      },
+      "Page_StockItem_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StockItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "Page[StockItem]"
+      },
+      "ServiceHealth": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded",
+              "down"
+            ],
+            "title": "Status"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "status",
+          "latency_ms"
+        ],
+        "title": "ServiceHealth"
+      },
+      "Services": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceHealth"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "stream": {
+            "$ref": "#/components/schemas/StreamProgress"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "stream"
+        ],
+        "title": "Services"
+      },
+      "ShipmentDelay": {
+        "properties": {
+          "shipment_id": {
+            "type": "string",
+            "title": "Shipment Id"
+          },
+          "hub_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hub Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "last_event_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Event At"
+          },
+          "delay_minutes": {
+            "type": "integer",
+            "title": "Delay Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shipment_id",
+          "hub_id",
+          "status",
+          "last_event_at",
+          "delay_minutes"
+        ],
+        "title": "ShipmentDelay"
+      },
+      "StockItem": {
+        "properties": {
+          "sku": {
+            "type": "string",
+            "title": "Sku"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "available": {
+            "type": "integer",
+            "title": "Available"
+          },
+          "reserved": {
+            "type": "integer",
+            "title": "Reserved"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sku",
+          "title",
+          "available",
+          "reserved"
+        ],
+        "title": "StockItem"
+      },
+      "StockTension": {
+        "properties": {
+          "sku": {
+            "type": "string",
+            "title": "Sku"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "available": {
+            "type": "integer",
+            "title": "Available"
+          },
+          "units_per_hour": {
+            "type": "number",
+            "title": "Units Per Hour"
+          },
+          "hours_to_stockout": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours To Stockout"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "tension"
+            ],
+            "title": "Level"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sku",
+          "title",
+          "available",
+          "units_per_hour",
+          "hours_to_stockout",
+          "level"
+        ],
+        "title": "StockTension"
+      },
+      "StreamEvent": {
+        "properties": {
+          "data_age_seconds": {
+            "type": "number",
+            "title": "Data Age Seconds"
+          },
+          "stale_after_seconds": {
+            "type": "number",
+            "title": "Stale After Seconds"
+          },
+          "hubs": {
+            "items": {
+              "$ref": "#/components/schemas/Hub"
+            },
+            "type": "array",
+            "title": "Hubs"
+          },
+          "delays": {
+            "items": {
+              "$ref": "#/components/schemas/ShipmentDelay"
+            },
+            "type": "array",
+            "title": "Delays"
+          },
+          "stream": {
+            "$ref": "#/components/schemas/StreamProgress"
+          },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/Alert"
+            },
+            "type": "array",
+            "title": "Alerts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data_age_seconds",
+          "stale_after_seconds",
+          "hubs",
+          "delays",
+          "stream",
+          "alerts"
+        ],
+        "title": "StreamEvent"
+      },
+      "StreamProgress": {
+        "properties": {
+          "kafka_lag": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kafka Lag"
+          },
+          "input_rows_per_second": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Rows Per Second"
+          },
+          "age_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Seconds"
+          }
+        },
+        "type": "object",
+        "title": "StreamProgress"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

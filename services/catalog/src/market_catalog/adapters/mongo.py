@@ -5,11 +5,15 @@ n'est transmise telle quelle à MongoDB, donc aucun opérateur (`$ne`, `$where`.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
+import uuid
 from collections.abc import AsyncIterator, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from datetime import datetime
 from typing import Any
+from weakref import WeakValueDictionary
 
 from bson.errors import InvalidDocument
 from market_catalog.adapters.schemas import (
@@ -19,11 +23,28 @@ from market_catalog.adapters.schemas import (
     load_category_schemas,
     products_validator,
 )
-from market_catalog.domain.model import InvalidRequest, Offer, Product, ProductRejected, Seller
-from market_catalog.settings import DEFAULT_DATABASE, MONGO_SERVER_SELECTION_TIMEOUT_MS, SCHEMAS_DIR
-from pymongo import ASCENDING, AsyncMongoClient
+from market_catalog.domain.model import (
+    InvalidRequest,
+    Offer,
+    Product,
+    ProductConflict,
+    ProductCreationFailed,
+    ProductFields,
+    ProductImage,
+    ProductRejected,
+    ProductStatus,
+    Seller,
+    UnknownProduct,
+)
+from market_catalog.settings import (
+    DEFAULT_DATABASE,
+    MONGO_SEARCH_MAX_TIME_MS,
+    MONGO_SERVER_SELECTION_TIMEOUT_MS,
+    SCHEMAS_DIR,
+)
+from pymongo import ASCENDING, TEXT, AsyncMongoClient, ReturnDocument
 from pymongo.asynchronous.database import AsyncDatabase
-from pymongo.errors import WriteError
+from pymongo.errors import DuplicateKeyError, OperationFailure, WriteError
 from pymongo.monitoring import CommandListener
 
 Document = dict[str, Any]
@@ -49,6 +70,8 @@ async def ensure_collections(db: AsyncDatabase[Document], schemas: CategorySchem
         else:
             await db.create_collection(name, **options)
     await db[PRODUCTS].create_index([("category", ASCENDING), ("_id", ASCENDING)])
+    await db[PRODUCTS].create_index("sku", unique=True, sparse=True)
+    await db[PRODUCTS].create_index([("title", TEXT), ("description", TEXT)], default_language="none")
     await db[OFFERS].create_index([("product_id", ASCENDING)])
 
 
@@ -70,19 +93,52 @@ async def open_catalog(mongo_url: str, *, event_listeners: Sequence[CommandListe
         await client.close()
 
 
+def _product_images(metadata: object) -> tuple[ProductImage, ...]:
+    if not isinstance(metadata, list):
+        return ()
+    images = []
+    for image in metadata:
+        if isinstance(image, Mapping):
+            try:
+                images.append(ProductImage(key=image["key"], width=image["width"], height=image["height"]))
+            except (KeyError, ValueError):
+                continue
+    return tuple(images)
+
+
 def _product(doc: Mapping[str, Any]) -> Product:
     return Product(id=doc["_id"], title=doc["title"], category=doc["category"], seller_id=doc["seller_id"],
                    created_at=doc["created_at"], attributes=doc.get("attributes", {}),
-                   description=doc.get("description"))
+                   description=doc.get("description"), sku=doc.get("sku"), status=doc.get("status", "active"),
+                   deletion_previous_status=doc.get("deletion_previous_status"),
+                   images=_product_images(doc.get("images")))
 
 
 def _product_doc(product: Product) -> Document:
     doc: Document = {"_id": product.id, "title": product.title, "category": product.category,
                      "seller_id": product.seller_id, "attributes": dict(product.attributes),
-                     "created_at": product.created_at}
+                     "created_at": product.created_at, "status": product.status}
+    if product.sku is not None:
+        doc["sku"] = product.sku
     if product.description is not None:
         doc["description"] = product.description
+    if product.images:
+        doc["images"] = [asdict(image) for image in product.images]
     return doc
+
+
+def _offer(doc: Mapping[str, Any]) -> Offer:
+    return Offer(id=doc["_id"], product_id=doc["product_id"], seller_id=doc["seller_id"],
+                 price_cents=doc["price_cents"], currency=doc["currency"], created_at=doc["created_at"])
+
+
+def _offer_doc(offer: Offer) -> Document:
+    return {"_id": offer.id, "product_id": offer.product_id, "seller_id": offer.seller_id,
+            "price_cents": offer.price_cents, "currency": offer.currency, "created_at": offer.created_at}
+
+
+def _editable_product_filter(product_id: str) -> Document:
+    return {"_id": product_id, "deletion_previous_status": {"$exists": False}}
 
 
 class MongoCatalog:
@@ -90,15 +146,57 @@ class MongoCatalog:
 
     def __init__(self, db: AsyncDatabase[Document]) -> None:
         self._db = db
+        self._product_locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+
+    def product_write_lock(self, product_id: str) -> asyncio.Lock:
+        lock = self._product_locks.get(product_id)
+        if lock is None:
+            lock = self._product_locks[product_id] = asyncio.Lock()
+        return lock
 
     async def ping(self) -> bool:
         reply = await self._db.command("ping")
         return bool(reply.get("ok"))
 
-    async def list_products(self, *, category: str | None, first: int) -> list[Product]:
-        query: Document = {} if category is None else {"category": str(category)}
+    async def list_products(
+        self, *, category: str | None, first: int, include_archived: bool = False, q: str | None = None,
+    ) -> list[Product]:
+        query: Document = {} if include_archived else {"status": {"$ne": "inactive"}}
+        if category is not None:
+            query["category"] = str(category)
+        if q:
+            query["$text"] = {"$search": str(q)}
         cursor = self._db[PRODUCTS].find(query).sort("_id", ASCENDING).limit(int(first))
+        if q:
+            cursor.max_time_ms(MONGO_SEARCH_MAX_TIME_MS)
         return [_product(doc) async for doc in cursor]
+
+    async def find_product(self, product_id: str, *, include_archived: bool) -> Product | None:
+        query: Document = {"_id": str(product_id)}
+        if not include_archived:
+            query["status"] = {"$ne": "inactive"}
+        doc = await self._db[PRODUCTS].find_one(query)
+        return None if doc is None else _product(doc)
+
+    async def products_by_skus(self, skus: Sequence[str]) -> dict[str, Product]:
+        query = {"sku": {"$in": [str(sku) for sku in skus]}}
+        return {doc["sku"]: _product(doc) async for doc in self._db[PRODUCTS].find(query)}
+
+    async def products_by_ids(self, ids: Sequence[str]) -> dict[str, Product]:
+        query = {"_id": {"$in": [str(i) for i in ids]}}
+        return {doc["_id"]: _product(doc) async for doc in self._db[PRODUCTS].find(query)}
+
+    async def offers_by_product_ids(self, product_ids: Sequence[str]) -> dict[str, Offer]:
+        query = {"product_id": {"$in": [str(i) for i in product_ids]}, "currency": "GBP"}
+        offers: dict[str, Offer] = {}
+        async for doc in self._db[OFFERS].find(query).sort("_id", ASCENDING):
+            offer = _offer(doc)
+            offers.setdefault(offer.product_id, offer)
+        return offers
+
+    async def gbp_offers_by_ids(self, ids: Sequence[str]) -> dict[str, Offer]:
+        query = {"_id": {"$in": [str(i) for i in ids]}, "currency": "GBP"}
+        return {doc["_id"]: _offer(doc) async for doc in self._db[OFFERS].find(query)}
 
     async def has_products(self) -> bool:
         return await self._db[PRODUCTS].find_one({}, projection={"_id": 1}) is not None
@@ -110,12 +208,88 @@ class MongoCatalog:
             # Filet : la validation d'entrée refuse déjà ces cas ; un document non encodable en BSON reste une
             # erreur de la requête (422), jamais une erreur du serveur (500).
             raise InvalidRequest("document non encodable") from err
+        except DuplicateKeyError as err:
+            raise ProductCreationFailed("création du produit indisponible") from err
         except WriteError as err:
             if err.code == DOCUMENT_VALIDATION_FAILURE:
                 logger.info("produit refusé par le schéma de la catégorie %s", product.category)
                 raise ProductRejected(f"le produit ne respecte pas le schéma de la catégorie {product.category}") \
                     from err
             raise
+
+    async def set_product_status(self, product_id: str, status: ProductStatus) -> None:
+        result = await self._db[PRODUCTS].update_one(
+            _editable_product_filter(product_id), {"$set": {"status": status}},
+        )
+        if not result.matched_count:
+            product = await self.find_product(product_id, include_archived=True)
+            if product is None:
+                raise UnknownProduct("produit inconnu")
+            raise ProductConflict("suppression en cours pour ce produit")
+
+    async def update_product_fields(self, product_id: str, fields: ProductFields) -> Product:
+        values: Document = dict(fields)
+        changes: Document = {"$set": values}
+        if "description" in values and values["description"] is None:
+            del values["description"]
+            changes["$unset"] = {"description": ""}
+        try:
+            doc = await self._db[PRODUCTS].find_one_and_update(
+                _editable_product_filter(product_id), changes, return_document=ReturnDocument.AFTER,
+            )
+        except (OverflowError, InvalidDocument) as err:
+            raise InvalidRequest("document non encodable") from err
+        except OperationFailure as err:
+            if err.code == DOCUMENT_VALIDATION_FAILURE:
+                raise ProductRejected("le produit ne respecte pas le schéma de sa catégorie") from err
+            raise
+        if doc is None:
+            raise UnknownProduct("produit inconnu")
+        return _product(doc)
+
+    async def set_gbp_price(self, product: Product, cents: int, now: datetime) -> None:
+        # Le cas d'usage partage le verrou par produit avec la suppression.
+        if await self._db[PRODUCTS].find_one(_editable_product_filter(product.id), projection={"_id": 1}) is None:
+            raise UnknownProduct("produit inconnu")
+        await self._db[OFFERS].find_one_and_update(
+            {"product_id": product.id, "currency": "GBP"},
+            {"$set": {"price_cents": cents}, "$setOnInsert": {
+                "_id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"market:catalog:offer:{product.id}")),
+                "seller_id": product.seller_id, "created_at": now,
+            }},
+            sort=[("_id", ASCENDING)], upsert=True,
+        )
+
+    async def delete_product(self, product_id: str) -> None:
+        await self._db[PRODUCTS].delete_one({"_id": product_id})
+
+    async def begin_product_deletion(self, product_id: str) -> Product:
+        doc = await self._db[PRODUCTS].find_one_and_update(
+            {"_id": product_id},
+            [{"$set": {
+                "deletion_previous_status": {"$ifNull": ["$deletion_previous_status", "$status", "active"]},
+                "status": "inactive",
+            }}],
+            return_document=ReturnDocument.AFTER,
+        )
+        if doc is None:
+            raise UnknownProduct("produit inconnu")
+        return _product(doc)
+
+    async def cancel_product_deletion(self, product_id: str) -> None:
+        await self._db[PRODUCTS].update_one(
+            {"_id": product_id, "deletion_previous_status": {"$exists": True}},
+            [{"$set": {"status": "$deletion_previous_status"}}, {"$unset": "deletion_previous_status"}],
+        )
+
+    async def delete_product_offers(self, product_id: str) -> None:
+        await self._db[OFFERS].delete_many({"product_id": product_id})
+
+    async def insert_offer(self, offer: Offer) -> None:
+        await self._db[OFFERS].insert_one(_offer_doc(offer))
+
+    async def delete_offer(self, offer_id: str) -> None:
+        await self._db[OFFERS].delete_one({"_id": offer_id})
 
     async def find_seller(self, seller_id: str) -> Seller | None:
         doc = await self._db[SELLERS].find_one({"_id": str(seller_id)})
@@ -134,11 +308,13 @@ class MongoCatalog:
 
     async def upsert_products(self, products: Iterable[Product]) -> None:
         for product in products:
-            await self._db[PRODUCTS].replace_one({"_id": product.id}, _product_doc(product), upsert=True)
+            # Conserver les photos existantes si le nouvel objet n'en fournit pas, dans la même écriture.
+            await self._db[PRODUCTS].update_one(
+                {"_id": product.id},
+                [{"$replaceWith": {"$mergeObjects": [{"images": "$images"}, {"$literal": _product_doc(product)}]}}],
+                upsert=True,
+            )
 
     async def upsert_offers(self, offers: Iterable[Offer]) -> None:
         for offer in offers:
-            await self._db[OFFERS].replace_one({"_id": offer.id}, {
-                "_id": offer.id, "product_id": offer.product_id, "seller_id": offer.seller_id,
-                "price_cents": offer.price_cents, "currency": offer.currency, "created_at": offer.created_at,
-            }, upsert=True)
+            await self._db[OFFERS].replace_one({"_id": offer.id}, _offer_doc(offer), upsert=True)

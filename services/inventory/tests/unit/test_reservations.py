@@ -62,7 +62,7 @@ class TransactionalDatabase:
                 return Result()
             row["available"] -= params["q"]
             row["reserved"] += params["q"]
-            return Result([{"product_id": None, "seller_id": None, "hub_id": None}])
+            return Result([{"product_id": None, "seller_id": row.get("seller_id"), "hub_id": None}])
         if sql.startswith("UPDATE inventory.stock SET reserved = reserved -"):
             row = self.stock[params["sku"]]
             if row["reserved"] < params["q"]:
@@ -188,9 +188,34 @@ async def test_empty_reservation_is_rejected_and_unknown_confirmation_returns_40
     assert not database.updates
 
 
-def test_openapi_matches_versioned_contract():
+def test_openapi_matches_versioned_contract(tmp_path):
     import json
     from pathlib import Path
 
+    from market_inventory.openapi import export
+
+    destination = tmp_path / "inventory.json"
+    export(destination)
     contract = Path(__file__).resolve().parents[4] / "contracts/openapi/inventory.json"
-    assert create_app().openapi() == json.loads(contract.read_text())
+    assert create_app().openapi() == json.loads(contract.read_bytes())
+    assert destination.read_bytes() == contract.read_bytes()
+    assert b"\r" not in destination.read_bytes()
+
+
+@pytest.mark.anyio
+async def test_reservation_returns_seller_of_each_line():
+    http, database = client()
+    database.stock["a"]["seller_id"] = "seller-a"
+    database.stock["b"].update(available=3, seller_id="seller-b")
+    body = {"order_id": "order-sellers", "lines": [{"sku": "a", "quantity": 1}, {"sku": "b", "quantity": 2}]}
+    async with http:
+        first = await http.post("/v1/reservations", json=body)
+        assert first.status_code == 201
+        assert first.json()["lines"] == [
+            {"sku": "a", "quantity": 1, "seller_id": "seller-a"},
+            {"sku": "b", "quantity": 2, "seller_id": "seller-b"},
+        ]
+        database.stock["a"]["seller_id"] = "changed-after-reservation"
+        replay = await http.post("/v1/reservations", json=body)
+        assert replay.status_code == 201 and replay.json() == first.json()
+    assert database.updates == ["a", "b"]

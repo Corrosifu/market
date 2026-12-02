@@ -5,9 +5,24 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal, TypedDict
 
-SELLER_ROLE = "seller"
+PRICE_GBP_PATTERN = r"^[0-9]{1,17}\.[0-9]{2}$"
+MAX_PRICE_CENTS = 2**63 - 1
+MAX_INITIAL_STOCK = 2**31 - 1
+PRODUCT_IMAGE_KEY_PATTERN = r"[A-Za-z0-9][A-Za-z0-9_-]*"
+MAX_PRODUCT_IMAGE_KEY_LENGTH = 64
+MIN_PRODUCT_IMAGE_DIMENSION = 1
+MAX_PRODUCT_IMAGE_DIMENSION = 512
+_PRODUCT_IMAGE_KEY_RE = re.compile(PRODUCT_IMAGE_KEY_PATTERN)
+ProductStatus = Literal["active", "inactive"]
+
+
+class ProductFields(TypedDict, total=False):
+    title: str
+    category: str
+    description: str | None
+    attributes: dict[str, Any]
 
 # Nom de catégorie : celui du fichier `schemas/<categorie>.json`. Une chaîne simple, jamais un opérateur MongoDB.
 CATEGORY_PATTERN = r"^[a-z][a-z0-9_]{0,63}$"
@@ -22,12 +37,36 @@ class InvalidRequest(CatalogError):
     """Entrée hors des bornes ou mal formée."""
 
 
+class Unauthenticated(CatalogError):
+    """Identité absente."""
+
+
 class NotASeller(CatalogError):
-    """Seul un utilisateur de rôle `seller` crée un produit."""
+    """Le rôle ne permet pas d'écrire dans le catalogue."""
+
+
+class ProductCreationFailed(CatalogError):
+    """La saga de création n'a pas pu publier le produit."""
+
+
+class ProductManagementUnavailable(CatalogError):
+    """Une dépendance empêche une opération de gestion."""
+
+
+class ProductConflict(CatalogError):
+    """L'état du produit ou de son stock interdit l'opération."""
+
+
+class StockDeletionConflict(Exception):
+    """L'inventaire refuse de supprimer un SKU déjà réservé."""
+
+
+class UnknownProduct(CatalogError):
+    """Le produit est absent ou invisible de l'appelant."""
 
 
 class UnknownSeller(CatalogError):
-    """L'utilisateur a le rôle `seller` mais aucun vendeur ne lui correspond."""
+    """Aucun vendeur ne correspond à l'utilisateur habilité à écrire."""
 
 
 class UnknownCategory(CatalogError):
@@ -45,6 +84,27 @@ class Seller:
 
 
 @dataclass(frozen=True)
+class ProductImage:
+    key: str
+    width: int
+    height: int
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.key, str)
+            or len(self.key) > MAX_PRODUCT_IMAGE_KEY_LENGTH
+            or not _PRODUCT_IMAGE_KEY_RE.fullmatch(self.key)
+        ):
+            raise ValueError("Clé d’image invalide")
+        if any(
+            not isinstance(value, int) or isinstance(value, bool)
+            or not MIN_PRODUCT_IMAGE_DIMENSION <= value <= MAX_PRODUCT_IMAGE_DIMENSION
+            for value in (self.width, self.height)
+        ):
+            raise ValueError("Dimensions d’image invalides")
+
+
+@dataclass(frozen=True)
 class Product:
     id: str
     title: str
@@ -53,6 +113,10 @@ class Product:
     created_at: datetime
     attributes: Mapping[str, Any] = field(default_factory=dict)
     description: str | None = None
+    sku: str | None = None
+    status: ProductStatus = "active"
+    deletion_previous_status: ProductStatus | None = None
+    images: tuple[ProductImage, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -63,6 +127,20 @@ class Offer:
     price_cents: int
     currency: str
     created_at: datetime
+
+    @property
+    def amount(self) -> str:
+        units, cents = divmod(self.price_cents, 100)
+        return f"{units}.{cents:02d}"
+
+
+def price_in_cents(value: str) -> int:
+    if not re.fullmatch(PRICE_GBP_PATTERN, value):
+        raise InvalidRequest("price_gbp doit être une chaîne décimale à deux décimales")
+    cents = int(value.replace(".", ""))
+    if not 0 < cents <= MAX_PRICE_CENTS:
+        raise InvalidRequest("price_gbp doit être positif et représentable en centimes")
+    return cents
 
 
 def is_valid_category_name(name: object) -> bool:

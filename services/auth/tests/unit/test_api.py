@@ -1,9 +1,11 @@
 import json
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 from market_auth.application.login import LoginService
+from market_auth.domain.identity import Principal, Role
 from market_auth.domain.throttle import FailureLimiter
 from market_auth.main import create_app
 
@@ -11,6 +13,7 @@ from market_auth.main import create_app
 @pytest.fixture
 def client(users, passwords, tokens):
     app = create_app()
+    app.state.users = users
     app.state.tokens = tokens
     app.state.login = LoginService(users, passwords, tokens, FailureLimiter(10, 300))
     # Les adaptateurs sont injectés, la durée de vie de la base est testée avec Docker.
@@ -65,6 +68,31 @@ def test_public_jwks_requires_no_token(client, tokens):
     response = client.get("/.well-known/jwks.json")
     assert response.status_code == 200
     assert response.json() == tokens.jwks()
+
+
+@pytest.mark.anyio
+async def test_admin_lists_users_without_password_hashes(client, client_user, tokens):
+    admin_token = tokens.issue(Principal(uuid4(), Role.ADMIN))
+    response = client.get("/v1/auth/users", headers={"Authorization": f"Bearer {admin_token}"})
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {
+        "items": [{"id": str(client_user.principal.id), "email": client_user.email, "role": "client"}],
+    }
+
+
+@pytest.mark.parametrize("role", [role for role in Role if role is not Role.ADMIN])
+def test_user_listing_refuses_authenticated_non_admin_roles(client, tokens, role):
+    token = tokens.issue(Principal(uuid4(), role))
+    response = client.get("/v1/auth/users", headers={"Authorization": f"Bearer {token}", "X-User-Role": "admin"})
+    assert response.status_code == 403
+
+
+@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer invalid"}])
+def test_user_listing_requires_a_valid_bearer_token(client, headers):
+    response = client.get("/v1/auth/users", headers=headers | {"X-User-Role": "admin"})
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
 
 
 def test_login_accepts_post_only_and_bounds_input(client):

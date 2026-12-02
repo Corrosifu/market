@@ -1,10 +1,12 @@
 import json
 import subprocess
+from types import SimpleNamespace
 
 import pytest
 
 from data.demo.dataset import CatalogData, read_catalog
 from data.demo.errors import DatasetError
+from data.demo.image_package import ImagePackage
 from data.demo.load import exclusive_import, import_documents, load_profile
 from data.demo.postgres import read_postgres
 
@@ -45,12 +47,15 @@ def test_import_success_checks_actual_counts_and_reconciles_only_demo_prefixes()
     assert "deleteMany" in commit and '"PRD_"' in commit and "$nin" in commit
 
 
-def test_catalog_is_rebuilt_before_both_imports_and_all_manifest_counts_are_checked(monkeypatch, packet, tmp_path):
+def test_catalog_is_rebuilt_before_both_imports_and_all_manifest_counts_are_checked(
+    monkeypatch, packet, tmp_path, capsys,
+):
     catalog = read_catalog(packet, "demo")
     postgres = read_postgres(packet, catalog)
     expected = catalog.counts() | postgres.counts()
     calls = []
     monkeypatch.setattr("data.demo.load.ROOT", tmp_path)
+    monkeypatch.delenv("MARKET_IMAGES_PACKAGE", raising=False)
 
     def run(args, input=None):
         calls.append(args)
@@ -62,6 +67,7 @@ def test_catalog_is_rebuilt_before_both_imports_and_all_manifest_counts_are_chec
 
     result = load_profile(packet, "demo", {"profiles": {"demo": expected}}, run=run, run_postgres=run_pg)
     assert result == expected
+    assert "images ignorées : paquet absent" in capsys.readouterr().out
     assert calls[0] == ["docker", "compose", "up", "-d", "--build", "--wait", "catalog"]
     assert calls[-1][4:6] == ["postgres", "psql"]
     assert all("mongo" in args for args in calls[1:-1])
@@ -70,6 +76,10 @@ def test_catalog_is_rebuilt_before_both_imports_and_all_manifest_counts_are_chec
     with pytest.raises(DatasetError, match="manifeste"):
         load_profile(packet, "demo", {"profiles": {"demo": expected | {"payments": 99}}},
                      run=run, run_postgres=run_pg)
+    assert not calls
+    monkeypatch.setenv("MARKET_IMAGES_PACKAGE", str(tmp_path / "missing"))
+    with pytest.raises(DatasetError, match=r"MARKET_IMAGES_PACKAGE.*missing"):
+        load_profile(packet, "demo", {"profiles": {"demo": expected}}, run=run, run_postgres=run_pg)
     assert not calls
 
 
@@ -80,6 +90,31 @@ def test_manifest_mismatch_fails_before_database_changes(monkeypatch, tmp_path):
     with pytest.raises(DatasetError, match="manifeste"):
         load_profile(tmp_path, "ci", {"profiles": {"ci": {"products": 1}}}, run=calls.append)
     assert not calls
+
+
+def test_load_stages_photo_keys_even_when_upload_is_skipped(monkeypatch, tmp_path):
+    photo = {"key": "cover", "width": 20, "height": 30}
+    products = [{"_id": "PRD_book", "title": "Livre"}, {"_id": "PRD_fee", "title": "PACKING CHARGE"},
+                {"_id": "PRD_service", "title": "High Resolution Image"}]
+    data = CatalogData({"sellers": [], "products": products, "offers": []}, (), 0)
+    photos = ImagePackage({}, {p["_id"]: [photo] for p in products}, b"[]")
+    staged = []
+    monkeypatch.setattr("data.demo.load.ROOT", tmp_path)
+    monkeypatch.setattr("data.demo.load.read_catalog", lambda root, profile: data)
+    monkeypatch.setattr("data.demo.load.prepare_images", lambda *_args, **_kwargs: photos)
+    monkeypatch.setattr("data.demo.load.upload_images", lambda *_args: (0, 0, 1))
+
+    orders = {"orders": 0, "order_items": 0}
+    monkeypatch.setattr("data.demo.load.read_postgres", lambda *_args: SimpleNamespace(counts=lambda: orders))
+    monkeypatch.setattr("data.demo.load.import_postgres", lambda *_args, **_kwargs: orders)
+
+    def run(args, input=None):
+        if "mongoimport" in args and any(value.endswith("_products") for value in args):
+            staged.extend(json.loads(line) for line in input.splitlines())
+        return subprocess.CompletedProcess(args, 0, '{"sellers":0,"products":3,"offers":0}', "")
+
+    load_profile(tmp_path, "ci", {"profiles": {"ci": data.counts()}}, run=run)
+    assert [row.get("images") for row in staged] == [[photo], None, None]
 
 
 def test_concurrent_import_is_refused_and_the_lock_recovers_after_error(tmp_path):

@@ -19,6 +19,11 @@ LOCAL_ENVIRONMENT = "local"
 # Identifiant du vendeur = `sub` du compte seller@market.test émis par `auth` (même formule, aucun appel réseau).
 DEMO_SELLER_ID = str(uuid.uuid5(uuid.NAMESPACE_URL, "market:seller@market.test"))
 DEMO_SELLER = Seller(id=DEMO_SELLER_ID, name="Boutique de démonstration")
+DEMO_SELLERS = (
+    DEMO_SELLER,
+    Seller(id=str(uuid.uuid5(uuid.NAMESPACE_URL, "market:catalog_manager@market.test")), name="Catalogue"),
+    Seller(id=str(uuid.uuid5(uuid.NAMESPACE_URL, "market:admin@market.test")), name="Administration"),
+)
 FIXTURES_CREATED_AT = datetime(2026, 1, 1, tzinfo=UTC)
 
 logger = logging.getLogger(__name__)
@@ -42,40 +47,43 @@ def _fixture_id(kind: str, slug: str) -> str:
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f"market:fixture:{kind}:{slug}"))
 
 
-# (slug, titre, catégorie, attributs, prix en centimes)
-_CATALOG: list[tuple[str, str, str, dict[str, Any], int]] = [
-    ("headphones", "Casque sans fil", "electronics",
+# (slug, SKU, titre, catégorie, attributs, prix en centimes)
+_CATALOG: list[tuple[str, str, str, str, dict[str, Any], int]] = [
+    ("headphones", "SKU-F17E00000001", "Casque sans fil", "electronics",
      {"brand": "Sonora", "model": "SX-200", "warranty_months": 24, "power_watts": 2}, 8990),
-    ("keyboard", "Clavier mécanique", "electronics", {"brand": "Keyon", "model": "K87", "warranty_months": 24}, 7450),
-    ("monitor", "Écran 27 pouces", "electronics",
+    ("keyboard", "SKU-F17E00000002", "Clavier mécanique", "electronics",
+     {"brand": "Keyon", "model": "K87", "warranty_months": 24}, 7450),
+    ("monitor", "SKU-F17E00000003", "Écran 27 pouces", "electronics",
      {"brand": "Vistal", "model": "V27Q", "warranty_months": 36, "power_watts": 35}, 25900),
-    ("speaker", "Enceinte portable", "electronics", {"brand": "Sonora", "warranty_months": 12, "power_watts": 20},
-     4990),
-    ("charger", "Chargeur USB-C 65 W", "electronics", {"brand": "Voltix", "warranty_months": 12, "power_watts": 65},
-     2990),
-    ("webcam", "Webcam HD", "electronics", {"brand": "Vistal", "model": "C920", "warranty_months": 24}, 5990),
-    ("miserables", "Les Misérables", "books",
+    ("speaker", "SKU-F17E00000004", "Enceinte portable", "electronics",
+     {"brand": "Sonora", "warranty_months": 12, "power_watts": 20}, 4990),
+    ("charger", "SKU-F17E00000005", "Chargeur USB-C 65 W", "electronics",
+     {"brand": "Voltix", "warranty_months": 12, "power_watts": 65}, 2990),
+    ("webcam", "SKU-F17E00000006", "Webcam HD", "electronics",
+     {"brand": "Vistal", "model": "C920", "warranty_months": 24}, 5990),
+    ("miserables", "SKU-F17E00000007", "Les Misérables", "books",
      {"author": "Victor Hugo", "isbn": "9782070409189", "pages": 1664, "language": "fr"}, 1290),
-    ("etranger", "L'Étranger", "books", {"author": "Albert Camus", "isbn": "9782070360024", "pages": 191,
-                                         "language": "fr"}, 790),
-    ("petit-prince", "Le Petit Prince", "books",
+    ("etranger", "SKU-F17E00000008", "L'Étranger", "books",
+     {"author": "Albert Camus", "isbn": "9782070360024", "pages": 191, "language": "fr"}, 790),
+    ("petit-prince", "SKU-F17E00000009", "Le Petit Prince", "books",
      {"author": "Antoine de Saint-Exupéry", "isbn": "9782070612758", "pages": 104, "language": "fr"}, 890),
-    ("germinal", "Germinal", "books", {"author": "Émile Zola", "isbn": "9782253004226", "language": "fr"}, 650),
-    ("dune", "Dune", "books", {"author": "Frank Herbert", "isbn": "9780441172719", "pages": 896, "language": "en"},
-     1150),
-    ("1984", "1984", "books", {"author": "George Orwell", "isbn": "9780451524935", "pages": 328, "language": "en"},
-     990),
+    ("germinal", "SKU-F17E0000000A", "Germinal", "books",
+     {"author": "Émile Zola", "isbn": "9782253004226", "language": "fr"}, 650),
+    ("dune", "SKU-F17E0000000B", "Dune", "books",
+     {"author": "Frank Herbert", "isbn": "9780441172719", "pages": 896, "language": "en"}, 1150),
+    ("1984", "SKU-F17E0000000C", "1984", "books",
+     {"author": "George Orwell", "isbn": "9780451524935", "pages": 328, "language": "en"}, 990),
 ]
 
 FIXTURE_PRODUCTS = [
     Product(id=_fixture_id("product", slug), title=title, category=category, seller_id=DEMO_SELLER_ID,
-            created_at=FIXTURES_CREATED_AT, attributes=attributes)
-    for slug, title, category, attributes, _ in _CATALOG
+            created_at=FIXTURES_CREATED_AT, attributes=attributes, sku=sku)
+    for slug, sku, title, category, attributes, _ in _CATALOG
 ]
 FIXTURE_OFFERS = [
     Offer(id=_fixture_id("offer", slug), product_id=_fixture_id("product", slug), seller_id=DEMO_SELLER_ID,
-          price_cents=price, currency="EUR", created_at=FIXTURES_CREATED_AT)
-    for slug, _, _, _, price in _CATALOG
+          price_cents=price, currency="GBP", created_at=FIXTURES_CREATED_AT)
+    for slug, _, _, _, _, price in _CATALOG
 ]
 
 
@@ -87,7 +95,8 @@ def ensure_local(environment: str) -> None:
 async def restore_fixtures(repo: FixtureRepository, *, environment: str) -> int:
     """Crée ou rétablit le vendeur, les produits et les offres de démonstration ; rend le nombre de produits."""
     ensure_local(environment)
-    await repo.upsert_seller(DEMO_SELLER, FIXTURES_CREATED_AT)
+    for seller in DEMO_SELLERS:
+        await repo.upsert_seller(seller, FIXTURES_CREATED_AT)
     await repo.upsert_products(FIXTURE_PRODUCTS)
     await repo.upsert_offers(FIXTURE_OFFERS)
     return len(FIXTURE_PRODUCTS)

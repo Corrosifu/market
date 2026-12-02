@@ -18,6 +18,9 @@ COPY services/inventory/pyproject.toml services/inventory/
 COPY services/payment/pyproject.toml services/payment/
 COPY services/delivery/pyproject.toml services/delivery/
 COPY services/dashboard_api/pyproject.toml services/dashboard_api/
+COPY simulator/pyproject.toml simulator/
+COPY data/spark_jobs/streaming/pyproject.toml data/spark_jobs/streaming/
+COPY data/spark_jobs/batch/pyproject.toml data/spark_jobs/batch/pyproject.toml
 RUN uv sync --frozen --package market-auth --no-install-workspace
 
 COPY services/auth/ services/auth/

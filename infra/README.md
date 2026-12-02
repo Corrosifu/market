@@ -16,13 +16,17 @@ de l'hôte. Le contrôleur reste interne, sur 9093.
 L'image initialise la base `market` et les six rôles seulement sur un volume
 vide. Chaque rôle possède son schéma, peut se connecter à `market`, et ne
 dispose d'aucun droit sur les autres schémas ou sur `public`.
+La migration `delivery_0003` accorde une exception à `realtime_svc` pour calculer le
+taux de présence : `USAGE` sur le schéma `delivery` et `SELECT` sur les seules
+colonnes `hub_id` et `capacity` de `delivery.hub_occupancy`, sans droit de délégation.
 Le script échoue si un mot de passe manque et utilise les littéraux échappés
 de psql. Aucun mot de passe n'est embarqué dans le SQL ou le compose.
 
-Vérifier l'isolation avec :
+Vérifier l'isolation après l'application des migrations de `delivery` avec :
 `docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d market < infra/postgres/tests/check-isolation.sql`.
 Le contrôle vérifie les propriétaires, la connexion, les droits du schéma
-propre et l'absence de droits croisés, de création de base ou de rôle.
+propre, les droits de lecture de la capacité et l'absence d'autre accès croisé.
+Il vérifie aussi l'absence de droits de création de base ou de rôle.
 
 Après une modification de l'initialisation, on peut la rejouer avec
 `docker compose --profile core down -v`, puis `make up`.

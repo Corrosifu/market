@@ -2,13 +2,20 @@ from decimal import Decimal
 from typing import Self
 
 from market_common import BaseServiceSettings
-from pydantic import Field, SecretStr, model_validator
+from pydantic import AnyHttpUrl, BaseModel, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import SettingsConfigDict
 from sqlalchemy import URL
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 
-class Settings(BaseServiceSettings):
+class SummarySettings(BaseModel):
+    order_summary_sales_window_hours: int = Field(default=6, ge=1)
+    order_summary_payment_window_hours: int = Field(default=1, ge=1)
+    order_summary_payment_min_orders: int = Field(default=5, ge=1)
+    order_summary_hourly_window_hours: int = Field(default=12, ge=1)
+
+
+class Settings(BaseServiceSettings, SummarySettings):
     model_config = SettingsConfigDict(hide_input_in_errors=True)
     service_name: str = "order"
     environment: str = "local"
@@ -17,7 +24,11 @@ class Settings(BaseServiceSettings):
     postgres_db: str = "market"
     orders_db_password: SecretStr = Field(validation_alias="ORDERS_DB_PASSWORD")
     inventory_url: str = "http://inventory:8000"
+    catalog_url: AnyHttpUrl = AnyHttpUrl("http://catalog:8000")
+    catalog_timeout_seconds: float = Field(default=1, gt=0, allow_inf_nan=False)
     payment_url: str = "http://payment:8000"
+    delivery_url: str = ""
+    delivery_timeout_seconds: float = Field(default=1, gt=0, allow_inf_nan=False)
     kafka_bootstrap_servers: str = "kafka:9092"
     payment_timeout_seconds: float = Field(default=1, gt=0, allow_inf_nan=False)
     inventory_timeout_seconds: float = Field(default=1, gt=0, allow_inf_nan=False)
@@ -32,10 +43,17 @@ class Settings(BaseServiceSettings):
     outbox_poll_seconds: float = Field(default=1, gt=0, allow_inf_nan=False)
     kafka_delivery_timeout_seconds: float = Field(default=5, gt=0, allow_inf_nan=False)
 
+    @field_validator("delivery_url")
+    @classmethod
+    def normalize_delivery_url(cls, value: str) -> str:
+        return value.strip()
+
     @model_validator(mode="after")
     def validate_resilience(self) -> Self:
         if self.breaker_failure_threshold > self.retry_attempts:
             raise ValueError("BREAKER_FAILURE_THRESHOLD doit être <= RETRY_ATTEMPTS")
+        if not self.delivery_url and self.environment != "local":
+            raise ValueError("DELIVERY_URL est obligatoire hors ENVIRONMENT=local")
         return self
 
     def database_url(self) -> URL:

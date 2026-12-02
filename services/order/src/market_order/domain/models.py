@@ -12,6 +12,7 @@ class Step(StrEnum):
     RESERVED = "RESERVED"
     PAYING = "PAYING"
     CAPTURED = "CAPTURED"
+    SHIPPING = "SHIPPING"
     RELEASING = "RELEASING"
     DONE = "DONE"
 
@@ -24,6 +25,10 @@ class PaymentOutcome(StrEnum):
 
 
 class DependencyUnavailable(Exception):
+    pass
+
+
+class CatalogUnavailable(DependencyUnavailable):
     pass
 
 
@@ -54,6 +59,8 @@ class OwnershipLost(Exception):
 class Line:
     sku: str
     quantity: int
+    seller_id: str | None = None
+    unit_price_gbp: Decimal | None = None
 
 
 @dataclass(frozen=True)

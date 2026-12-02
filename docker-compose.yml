@@ -1,5 +1,8 @@
 name: market
 
+include:
+  - infra/hive/compose.yaml
+
 services:
   postgres:
     image: postgres:16.8-alpine
@@ -15,6 +18,8 @@ services:
       PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?}
       DELIVERY_DB_PASSWORD: ${DELIVERY_DB_PASSWORD:?}
       REALTIME_DB_PASSWORD: ${REALTIME_DB_PASSWORD:?}
+      HIVE_DB_PASSWORD: ${HIVE_DB_PASSWORD:-}
+      DASHBOARD_DB_PASSWORD: ${DASHBOARD_DB_PASSWORD:-}
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -92,9 +97,14 @@ services:
       JWT_PRIVATE_KEY_PATH: /run/keys/jwt_private.pem
       JWT_PUBLIC_KEY_PATH: /run/keys/jwt_public.pem
       JWT_TTL_SECONDS: ${JWT_TTL_SECONDS:-900}
-      DEMO_CLIENT_PASSWORD: ${DEMO_CLIENT_PASSWORD:?}
-      DEMO_SELLER_PASSWORD: ${DEMO_SELLER_PASSWORD:?}
-      DEMO_OPS_PASSWORD: ${DEMO_OPS_PASSWORD:?}
+      DEMO_CLIENT_PASSWORD: ${DEMO_CLIENT_PASSWORD:-change-me-local}
+      DEMO_SELLER_PASSWORD: ${DEMO_SELLER_PASSWORD:-change-me-local}
+      DEMO_OPS_PASSWORD: ${DEMO_OPS_PASSWORD:-change-me-local}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-change-me-local}
+      DEMO_CATALOG_MANAGER_PASSWORD: ${DEMO_CATALOG_MANAGER_PASSWORD:-change-me-local}
+      DEMO_ANALYST_PASSWORD: ${DEMO_ANALYST_PASSWORD:-change-me-local}
+      DEMO_LOGISTICS_PASSWORD: ${DEMO_LOGISTICS_PASSWORD:-change-me-local}
+      DEMO_CUSTOMER_PASSWORD: ${DEMO_CUSTOMER_PASSWORD:-change-me-local}
       AUTH_MAX_FAILURES: ${AUTH_MAX_FAILURES:-10}
       AUTH_FAILURE_WINDOW_SECONDS: ${AUTH_FAILURE_WINDOW_SECONDS:-300}
       AUTH_FAILURE_MAX_ENTRIES: ${AUTH_FAILURE_MAX_ENTRIES:-10000}
@@ -180,6 +190,32 @@ services:
       retries: 6
       start_period: 30s
 
+  delivery:
+    build:
+      context: .
+      dockerfile: services/delivery/Dockerfile
+    profiles: [core]
+    mem_limit: 384m
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-local}
+      POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-market}
+      DELIVERY_DB_PASSWORD: ${DELIVERY_DB_PASSWORD:?}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
   order:
     build:
       context: .
@@ -193,6 +229,8 @@ services:
         condition: service_healthy
       payment:
         condition: service_healthy
+      delivery:
+        condition: service_healthy
       kafka:
         condition: service_started
     environment:
@@ -203,9 +241,11 @@ services:
       ORDERS_DB_PASSWORD: ${ORDERS_DB_PASSWORD:?}
       INVENTORY_URL: ${INVENTORY_URL:-http://inventory:8000}
       PAYMENT_URL: ${PAYMENT_URL:-http://payment:8000}
+      DELIVERY_URL: ${DELIVERY_URL:-http://delivery:8000}
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
       PAYMENT_TIMEOUT_SECONDS: ${PAYMENT_TIMEOUT_SECONDS:-1}
       INVENTORY_TIMEOUT_SECONDS: ${INVENTORY_TIMEOUT_SECONDS:-1}
+      DELIVERY_TIMEOUT_SECONDS: ${DELIVERY_TIMEOUT_SECONDS:-1}
       RETRY_ATTEMPTS: ${RETRY_ATTEMPTS:-3}
       RETRY_BACKOFF_SECONDS: ${RETRY_BACKOFF_SECONDS:-0.1}
       BREAKER_FAILURE_THRESHOLD: ${BREAKER_FAILURE_THRESHOLD:-3}
@@ -214,6 +254,10 @@ services:
       SAGA_STUCK_SECONDS: ${SAGA_STUCK_SECONDS:-60}
       SAGA_RECOVERY_INTERVAL_SECONDS: ${SAGA_RECOVERY_INTERVAL_SECONDS:-10}
       ORDER_STUB_UNIT_PRICE_GBP: ${ORDER_STUB_UNIT_PRICE_GBP:-10.00}
+      ORDER_SUMMARY_SALES_WINDOW_HOURS: ${ORDER_SUMMARY_SALES_WINDOW_HOURS:-6}
+      ORDER_SUMMARY_PAYMENT_WINDOW_HOURS: ${ORDER_SUMMARY_PAYMENT_WINDOW_HOURS:-1}
+      ORDER_SUMMARY_PAYMENT_MIN_ORDERS: ${ORDER_SUMMARY_PAYMENT_MIN_ORDERS:-5}
+      ORDER_SUMMARY_HOURLY_WINDOW_HOURS: ${ORDER_SUMMARY_HOURLY_WINDOW_HOURS:-12}
       OUTBOX_POLL_SECONDS: ${OUTBOX_POLL_SECONDS:-1}
       KAFKA_DELIVERY_TIMEOUT_SECONDS: ${KAFKA_DELIVERY_TIMEOUT_SECONDS:-5}
     healthcheck:
@@ -223,8 +267,152 @@ services:
       retries: 6
       start_period: 30s
 
+  dashboard_api:
+    build:
+      context: .
+      dockerfile: services/dashboard_api/Dockerfile
+    profiles: [core]
+    mem_limit: 256m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-local}
+      POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-market}
+      DASHBOARD_DB_PASSWORD: ${DASHBOARD_DB_PASSWORD:-}
+      PSEUDONYMIZATION_KEY: ${PSEUDONYMIZATION_KEY:-}
+      HUB_SATURATION_THRESHOLD: ${HUB_SATURATION_THRESHOLD:-0.85}
+      SHIPMENT_DELAY_MINUTES: ${SHIPMENT_DELAY_MINUTES:-120}
+      STOCK_TENSION_THRESHOLD: ${STOCK_TENSION_THRESHOLD:-15}
+      STOCK_CRITICAL_THRESHOLD: ${STOCK_CRITICAL_THRESHOLD:-5}
+      PAYMENT_FAILURE_ALERT_PERCENT: ${PAYMENT_FAILURE_ALERT_PERCENT:-10}
+      ORDER_SPIKE_FACTOR: ${ORDER_SPIKE_FACTOR:-2}
+      DASHBOARD_POLL_SECONDS: ${DASHBOARD_POLL_SECONDS:-5}
+      DASHBOARD_INVENTORY_POLL_SECONDS: ${DASHBOARD_INVENTORY_POLL_SECONDS:-5}
+      DASHBOARD_SSE_INTERVAL_SECONDS: ${DASHBOARD_SSE_INTERVAL_SECONDS:-1}
+      DASHBOARD_SSE_MAX_SECONDS: ${DASHBOARD_SSE_MAX_SECONDS:-600}
+      DASHBOARD_STALE_AFTER_SECONDS: ${DASHBOARD_STALE_AFTER_SECONDS:-15}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  minio:
+    build:
+      context: .
+      dockerfile: infra/minio/Dockerfile
+    profiles: [data]
+    mem_limit: 512m
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio-local}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: [CMD-SHELL, "wget -q -O /dev/null http://127.0.0.1:9000/minio/health/ready || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  batch:
+    build:
+      context: .
+      dockerfile: infra/spark-batch/Dockerfile
+      target: runtime
+    profiles: [data]
+    # Inclure l'image dans le build du profil, sans lancer le job avec up.
+    scale: 0
+    init: true
+    healthcheck:
+      test: [CMD, python, -c, "import market_batch"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    mem_limit: 2g
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minio-local}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?}
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+      PSEUDONYMIZATION_KEY: ${PSEUDONYMIZATION_KEY:?PSEUDONYMIZATION_KEY est requis}
+      HIVE_METASTORE_URI: ${HIVE_METASTORE_URI:-thrift://hive-metastore:9083}
+      DEMO_DATA_DIR: /demo
+      DATA_DICTIONARY_PATH: /out/data-dictionary.md
+    volumes:
+      - ./data/demo/.cache:/demo:ro
+      - ./docs/architecture:/out
+
+  spark-streaming:
+    build:
+      context: .
+      dockerfile: infra/spark/Dockerfile
+    profiles: [stream]
+    init: true
+    mem_limit: 2g
+    # `required: false` : sans le profil `core` actif (par exemple `docker compose stop spark-streaming` seul), les
+    # dépendances absentes du projet ne bloquent pas la commande. Avec `make up`, elles sont présentes et attendues saines.
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+      kafka:
+        condition: service_healthy
+        required: false
+      delivery:
+        condition: service_healthy
+        required: false
+    restart: on-failure
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+      POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-market}
+      REALTIME_DB_PASSWORD: ${REALTIME_DB_PASSWORD:?}
+      HUB_SATURATION_THRESHOLD: ${HUB_SATURATION_THRESHOLD:-0.85}
+      HUB_WINDOW_MINUTES: ${HUB_WINDOW_MINUTES:-5}
+      HUB_WATERMARK_MINUTES: ${HUB_WATERMARK_MINUTES:-10}
+      HUB_MAX_FUTURE_MINUTES: ${HUB_MAX_FUTURE_MINUTES:-60}
+      CHECKPOINT_DIR: ${CHECKPOINT_DIR:-/checkpoints/hub-presence}
+      STREAM_MAX_OFFSETS_PER_TRIGGER: ${STREAM_MAX_OFFSETS_PER_TRIGGER:-10000}
+      SPARK_DRIVER_MEMORY: 1g
+    volumes:
+      - spark-checkpoints:/checkpoints
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, sys, time; sys.exit(time.time() - os.stat('/tmp/market-spark-pulse').st_mtime >= 60)"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+
+  simulator:
+    build:
+      context: .
+      dockerfile: simulator/Dockerfile
+    profiles: [tools]
+    mem_limit: 256m
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    healthcheck:
+      test: [CMD, python, -c, "import market_simulator"]
+
   gateway:
-    image: nginx:1.28.0-alpine
+    build:
+      context: ./frontend
     profiles: [core]
     mem_limit: 128m
     depends_on:
@@ -234,7 +422,6 @@ services:
       - "127.0.0.1:8080:80"
     volumes:
       - ./gateway/nginx:/etc/nginx/conf.d:ro
-      - ./gateway/nginx/index.html:/usr/share/nginx/html/index.html:ro
     healthcheck:
       test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1/healthz"]
       interval: 10s
@@ -246,6 +433,8 @@ volumes:
   postgres-data:
   mongo-data:
   kafka-data:
+  spark-checkpoints:
+  minio-data:
 
 secrets:
   jwt_private:

@@ -94,6 +94,9 @@ def prepared_dataset(
     # Recontrôler le cache à chaque utilisation, avant extraction et exécution.
     if checksum(archive) != expected:
         raise IntegrityError("SHA-256 du ZIP en cache différent du manifeste : aucune extraction")
+    # Le fichier temporaire est créé en 0600 : le dépôt de la zone raw le lit depuis un conteneur d'un autre
+    # utilisateur (montage en lecture seule), il doit donc être lisible par tous.
+    archive.chmod(0o644)
     with tempfile.TemporaryDirectory(prefix="dataset-v3-", dir=cache) as directory:
         root = Path(directory).resolve()
         with zipfile.ZipFile(archive) as package:

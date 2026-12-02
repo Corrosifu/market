@@ -90,6 +90,22 @@
             }
           },
           {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          },
+          {
             "name": "x-user-id",
             "in": "header",
             "required": false,
@@ -133,18 +149,193 @@
           "401": {
             "description": "Identité requise"
           },
+          "403": {
+            "description": "Rôle insuffisant"
+          },
           "409": {
             "description": "Commande en cours ou stock indisponible"
           },
           "503": {
-            "description": "Dépendance indisponible ou issue non établie",
+            "description": "Dépendance indisponible, expéditions non créées ou issue non établie",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UnavailableReply"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/UnavailableReply"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CatalogUnavailableReply"
+                    }
+                  ],
+                  "title": "Response 503 Create V1 Orders Post"
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "List Orders",
+        "operationId": "list_orders_v1_orders_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Identité requise"
+          },
+          "403": {
+            "description": "Rôle insuffisant"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orders/summary": {
+      "get": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Summary",
+        "operationId": "summary_v1_orders_summary_get",
+        "parameters": [
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Identité requise"
+          },
+          "403": {
+            "description": "Rôle insuffisant"
           },
           "422": {
             "description": "Validation Error",
@@ -223,6 +414,9 @@
           "401": {
             "description": "Identité requise"
           },
+          "403": {
+            "description": "Rôle insuffisant"
+          },
           "404": {
             "description": "Commande inconnue"
           },
@@ -242,6 +436,19 @@
   },
   "components": {
     "schemas": {
+      "CatalogUnavailableReply": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "CatalogUnavailableReply"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -255,10 +462,63 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "HourlyOrders": {
+        "properties": {
+          "hour": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Hour"
+          },
+          "orders": {
+            "type": "integer",
+            "title": "Orders"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hour",
+          "orders"
+        ],
+        "title": "HourlyOrders"
+      },
       "OrderLine": {
         "properties": {
           "sku": {
             "type": "string",
+            "minLength": 1,
+            "title": "Sku"
+          },
+          "quantity": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Quantity"
+          },
+          "unit_price_gbp": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+\\.\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price Gbp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sku",
+          "quantity"
+        ],
+        "title": "OrderLine"
+      },
+      "OrderLineRequest": {
+        "properties": {
+          "sku": {
+            "type": "string",
+            "maxLength": 64,
             "minLength": 1,
             "title": "Sku"
           },
@@ -274,7 +534,28 @@
           "sku",
           "quantity"
         ],
-        "title": "OrderLine"
+        "title": "OrderLineRequest"
+      },
+      "OrderPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrderView"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "OrderPage"
       },
       "OrderReply": {
         "properties": {
@@ -302,9 +583,10 @@
         "properties": {
           "lines": {
             "items": {
-              "$ref": "#/components/schemas/OrderLine"
+              "$ref": "#/components/schemas/OrderLineRequest"
             },
             "type": "array",
+            "maxItems": 50,
             "minItems": 1,
             "title": "Lines"
           }
@@ -314,6 +596,63 @@
           "lines"
         ],
         "title": "OrderRequest"
+      },
+      "OrderSummary": {
+        "properties": {
+          "orders_total": {
+            "type": "integer",
+            "title": "Orders Total"
+          },
+          "orders_today": {
+            "type": "integer",
+            "title": "Orders Today"
+          },
+          "revenue_gbp": {
+            "type": "string",
+            "title": "Revenue Gbp"
+          },
+          "hourly": {
+            "items": {
+              "$ref": "#/components/schemas/HourlyOrders"
+            },
+            "type": "array",
+            "title": "Hourly"
+          },
+          "payment_failure_rate_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Failure Rate Percent"
+          },
+          "units_per_hour_by_sku": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Units Per Hour By Sku"
+          },
+          "sales_window_hours": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Sales Window Hours"
+          }
+        },
+        "type": "object",
+        "required": [
+          "orders_total",
+          "orders_today",
+          "revenue_gbp",
+          "hourly",
+          "payment_failure_rate_percent",
+          "units_per_hour_by_sku",
+          "sales_window_hours"
+        ],
+        "title": "OrderSummary"
       },
       "OrderView": {
         "properties": {
@@ -336,13 +675,36 @@
             },
             "type": "array",
             "title": "Lines"
+          },
+          "total_gbp": {
+            "type": "string",
+            "title": "Total Gbp"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "customer_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id",
+            "description": "Renvoyé uniquement aux comptes de service."
           }
         },
         "type": "object",
         "required": [
           "id",
           "status",
-          "lines"
+          "lines",
+          "total_gbp",
+          "created_at"
         ],
         "title": "OrderView"
       },

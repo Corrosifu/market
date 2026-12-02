@@ -5,7 +5,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from market_auth.adapters.passwords import ArgonPasswords
 from market_auth.adapters.tokens import RsaTokens
-from market_auth.domain.identity import Principal, Role, User
+from market_auth.domain.identity import Principal, Role, User, UserSummary
 
 
 @pytest.fixture
@@ -43,6 +43,9 @@ def users():
 
         async def by_email(self, email):
             return self.records.get(email)
+
+        async def list_users(self):
+            return [UserSummary(user.principal.id, user.email, user.principal.role) for user in self.records.values()]
 
         async def upsert(self, records):
             self.records.update({user.email: user for user in records})

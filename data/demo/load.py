@@ -3,7 +3,8 @@ import json
 import os
 import re
 import subprocess
-from collections.abc import Callable
+import sys
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,8 @@ from uuid import uuid4
 
 from data.demo.dataset import PREFIXES, Document, read_catalog
 from data.demo.errors import DatasetError
+from data.demo.image_package import prepare_images
+from data.demo.image_upload import upload_images
 from data.demo.postgres import BinaryRunner, import_postgres, read_postgres, run_binary_command
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -94,7 +97,7 @@ def import_documents(documents: dict[str, list[Document]], *, run: Runner = run_
             if result.returncode or rejected:
                 raise DatasetError(f"{name} : {rejected} rejet(s), import refusé. {log[-2000:]}")
         output = mongo_shell(context + PUBLISH, run)
-        counts = json.loads(output.strip().splitlines()[-1])
+        counts: dict[str, int] = json.loads(output.strip().splitlines()[-1])
         expected = {name: len(rows) for name, rows in documents.items()}
         if counts != expected:
             raise DatasetError(f"Comptes MongoDB après import {counts}, attendus {expected}")
@@ -104,7 +107,7 @@ def import_documents(documents: dict[str, list[Document]], *, run: Runner = run_
 
 
 @contextmanager
-def exclusive_import(cache: Path):
+def exclusive_import(cache: Path) -> Iterator[None]:
     """Empêcher deux commandes de ce checkout de publier des profils concurrents."""
     cache.mkdir(parents=True, exist_ok=True)
     with (cache / "import.lock").open("a+b") as lock:
@@ -113,7 +116,7 @@ def exclusive_import(cache: Path):
             lock.flush()
         lock.seek(0)
         try:
-            if os.name == "nt":
+            if sys.platform == "win32":
                 import msvcrt
 
                 msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
@@ -136,13 +139,22 @@ def load_profile(package: Path, profile: str, manifest: dict[str, Any], *, run: 
     selected = data.counts() | postgres.counts()
     if selected != expected:
         raise DatasetError(f"Comptes du profil {profile} différents du manifeste : {selected}")
-    with exclusive_import(ROOT / "data/demo/.cache"):
+    cache = ROOT / "data/demo/.cache"
+    with exclusive_import(cache):
+        local = os.environ.get("MARKET_IMAGES_PACKAGE")
+        images = prepare_images(manifest.get("images", {}), cache, local=Path(local) if local else None)
+        if images is None:
+            print("images ignorées : paquet absent")
+        else:
+            sent, unchanged, skipped = upload_images(images, ROOT / ".env")
+            data.attach_images(images.products)
+            print(f"Images (objets, crédits compris) : {sent} envoyés, {unchanged} inchangés, {skipped} ignorés.")
         print("Reconstruction du catalogue et application des validateurs…", flush=True)
         rebuilt = run(["docker", "compose", "up", "-d", "--build", "--wait", "catalog"])
         if rebuilt.returncode:
             raise DatasetError(f"Reconstruction du catalogue échouée : {(rebuilt.stdout + rebuilt.stderr)[-4000:]}")
         counts = import_documents(data.documents, run=run)
-        counts.update(import_postgres(postgres, ROOT / "data/demo/.cache", run=run_postgres))
+        counts.update(import_postgres(postgres, cache, run=run_postgres))
         if counts != expected:
             raise DatasetError(f"Comptes des bases après import {counts}, attendus {expected}")
     print(f"Profil {profile} chargé : " + ", ".join(f"{name}={count}" for name, count in counts.items()))

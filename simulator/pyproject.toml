@@ -1,0 +1,16 @@
+[project]
+name = "market-simulator"
+version = "0.1.0"
+description = "Simulateur de transporteurs de Market (publie des événements de suivi dans Kafka)"
+requires-python = ">=3.12"
+dependencies = ["confluent-kafka>=2.16.2", "market-common"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/market_simulator"]
+
+[tool.uv.sources]
+market-common = { workspace = true }

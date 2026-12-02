@@ -1,13 +1,11 @@
 """Identités et erreurs d'authentification, indépendantes des transports."""
 from dataclasses import dataclass
-from enum import StrEnum
 from uuid import UUID
 
+from market_common.roles import SERVICE_ACCOUNTS
+from market_common.roles import Role as Role
 
-class Role(StrEnum):
-    CLIENT = "client"
-    SELLER = "seller"
-    OPS = "ops"
+ACCOUNT_ROLES = tuple(role for role in Role if role not in SERVICE_ACCOUNTS)
 
 
 @dataclass(frozen=True)
@@ -21,6 +19,13 @@ class User:
     principal: Principal
     email: str
     password_hash: str
+
+
+@dataclass(frozen=True)
+class UserSummary:
+    id: UUID
+    email: str
+    role: Role
 
 
 def normalize_email(email: str) -> str:

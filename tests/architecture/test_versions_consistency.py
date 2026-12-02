@@ -19,9 +19,12 @@ def test_images_match_version_reference():
         line.split("=", 1) for line in (ROOT / "infra/versions.env").read_text(encoding="utf-8").splitlines()
         if line and not line.startswith("#")
     )
-    for service, image in (("kafka", "apache/kafka"), ("postgres", "postgres"),
-                           ("mongo", "mongo"), ("gateway", "nginx")):
+    for service, image in (("kafka", "apache/kafka"), ("postgres", "postgres"), ("mongo", "mongo")):
         assert services()[service]["image"] == f"{image}:{versions[service.upper() + '_IMAGE_TAG']}"
+    # La gateway est construite (build de l'interface) : son étape finale doit partir de la même image NGINX.
+    dockerfile = (ROOT / "frontend/Dockerfile").read_text(encoding="utf-8")
+    assert f"FROM nginx:{versions['GATEWAY_IMAGE_TAG']}" in dockerfile.splitlines()
+    assert "image" not in services()["gateway"] or services()["gateway"]["image"].startswith("nginx:")
     assert versions["SPARK_VERSION"] == versions["SPARK_KAFKA_CONNECTOR_VERSION"]
 
 

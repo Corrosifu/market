@@ -9,11 +9,18 @@ from pathlib import Path
 from typing import Final
 
 from market_common import BaseServiceSettings
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 
 # Taille de page : `first` hors de [1, MAX_PAGE_SIZE] est refusé (REST 422, GraphQL erreur), jamais tronqué en silence.
 DEFAULT_PAGE_SIZE: Final = 20
 MAX_PAGE_SIZE: Final = 50
+MAX_PRICE_BATCH_SIZE: Final = 50
+MAX_SKU_LENGTH: Final = 64
+MAX_SKUS_QUERY_LENGTH: Final = MAX_PRICE_BATCH_SIZE * (MAX_SKU_LENGTH + 1) - 1
+
+MAX_SEARCH_LENGTH: Final = 100
+MAX_SEARCH_TERMS: Final = 10
+MONGO_SEARCH_MAX_TIME_MS: Final = 500
 
 # Imbrication des attributs d'un produit (`attributes` compris) : au-delà, 422.
 MAX_ATTRIBUTE_DEPTH: Final = 4
@@ -37,3 +44,5 @@ class CatalogSettings(BaseServiceSettings):
 
     service_name: str = "catalog"
     mongo_url: SecretStr
+    inventory_url: str = "http://inventory:8000"
+    low_stock_threshold: int = Field(default=5, ge=0)

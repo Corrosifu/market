@@ -9,7 +9,13 @@ import json
 from pathlib import Path
 from typing import Any
 
-from market_catalog.domain.model import is_valid_category_name
+from market_catalog.domain.model import (
+    MAX_PRODUCT_IMAGE_DIMENSION,
+    MAX_PRODUCT_IMAGE_KEY_LENGTH,
+    MIN_PRODUCT_IMAGE_DIMENSION,
+    PRODUCT_IMAGE_KEY_PATTERN,
+    is_valid_category_name,
+)
 
 CategorySchemas = dict[str, dict[str, Any]]
 
@@ -64,6 +70,40 @@ def load_category_schemas(directory: Path) -> CategorySchemas:
     return schemas
 
 
+_IMAGE_DIMENSION = {
+    "bsonType": ["int", "long"],
+    "minimum": MIN_PRODUCT_IMAGE_DIMENSION,
+    "maximum": MAX_PRODUCT_IMAGE_DIMENSION,
+}
+
+PRODUCT_IMAGES_SCHEMA = {
+    "bsonType": "array",
+    "maxItems": 3,
+    "items": {
+        "bsonType": "object",
+        "required": ["key", "width", "height"],
+        "additionalProperties": False,
+        "properties": {
+            "key": {
+                "bsonType": "string",
+                "maxLength": MAX_PRODUCT_IMAGE_KEY_LENGTH,
+                "pattern": rf"^{PRODUCT_IMAGE_KEY_PATTERN}\z",
+            },
+            "width": _IMAGE_DIMENSION,
+            "height": _IMAGE_DIMENSION,
+        },
+    },
+}
+
+
 def products_validator(schemas: CategorySchemas) -> dict[str, Any]:
     """Validateur de `products` : la catégorie du document choisit le schéma ; catégorie inconnue, document refusé."""
-    return {"$or": [{"category": name, "$jsonSchema": schema} for name, schema in sorted(schemas.items())]}
+    branches = []
+    for name, schema in sorted(schemas.items()):
+        properties = {**schema.get("properties", {}), "images": PRODUCT_IMAGES_SCHEMA}
+        if schema.get("additionalProperties") is False:
+            # État interne conservé pour reprendre une suppression après un arrêt.
+            properties["deletion_previous_status"] = {"enum": ["active", "inactive"]}
+        schema = {**schema, "properties": properties}
+        branches.append({"category": name, "$jsonSchema": schema})
+    return {"$or": branches}

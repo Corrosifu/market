@@ -26,6 +26,15 @@ def test_issue_roundtrip_and_lifetime(tokens):
     assert 898 <= decoded["exp"] - time.time() <= 900
 
 
+@pytest.mark.parametrize("role", ["admin", "catalog_manager", "analyst", "logistics", "customer", "service_account"])
+def test_tokens_preserve_each_new_role(tokens, role):
+    principal = Principal(uuid4(), Role(role))
+    token = tokens.issue(principal)
+    assert jwt.get_unverified_header(token)["alg"] == "RS256"
+    assert jwt.decode(token, options={"verify_signature": False})["role"] == role
+    assert tokens.verify(token) == principal
+
+
 def test_rejects_alg_none(tokens):
     forged = jwt.encode(claims(), key=None, algorithm="none", headers={"kid": tokens.kid})
     with pytest.raises(InvalidToken):
@@ -45,7 +54,7 @@ def test_rejects_hs256_signed_with_public_key(tokens, rsa_keys):
 
 @pytest.mark.parametrize("change", [
     {"aud": "other"}, {"iss": "other"}, {"exp": int(time.time()) - 60},
-    {"sub": "not-a-uuid"}, {"role": "admin"},
+    {"sub": "not-a-uuid"}, {"role": "unknown"},
 ])
 def test_rejects_invalid_claims(tokens, rsa_keys, change):
     forged = jwt.encode(claims() | change, rsa_keys[0], algorithm="RS256", headers={"kid": tokens.kid})

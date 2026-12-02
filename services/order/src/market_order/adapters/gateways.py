@@ -1,7 +1,56 @@
+import logging
+from dataclasses import replace
+from decimal import Decimal
+from itertools import batched
+from typing import Literal
 from urllib.parse import quote
 
+import httpx
+from market_common.roles import Role
 from market_order.adapters.dependencies import UNAVAILABLE, AttemptEvidence, Dependency
-from market_order.domain.models import DependencyUnavailable, PaymentOutcome, Saga
+from market_order.domain.models import CatalogUnavailable, DependencyUnavailable, InvalidOrder, PaymentOutcome, Saga
+from pydantic import BaseModel, Field
+
+logger = logging.getLogger(__name__)
+
+# Limites du contrat GET /v1/catalog/prices.
+CATALOG_BATCH_SIZE = 50
+CATALOG_SKU_LENGTH = 64
+
+
+class CatalogPrice(BaseModel):
+    sku: str
+    amount: Decimal = Field(gt=0, max_digits=19, decimal_places=2)
+    currency: Literal["GBP"]
+
+
+class CatalogPrices(BaseModel):
+    items: list[CatalogPrice]
+
+
+class HttpCatalog:
+    def __init__(self, dependency: Dependency) -> None:
+        self.dependency = dependency
+
+    async def prices(self, skus: tuple[str, ...]) -> dict[str, Decimal]:
+        if any(not sku or sku.strip() != sku or len(sku) > CATALOG_SKU_LENGTH or "," in sku or "\x00" in sku
+               for sku in skus):
+            raise InvalidOrder("SKU incompatible avec la recherche de prix du catalogue")
+        headers = {"X-User-Id": "order", "X-User-Role": Role.SERVICE_ACCOUNT}
+        prices: dict[str, Decimal] = {}
+        for batch in batched(skus, CATALOG_BATCH_SIZE):
+            try:
+                response = await self.dependency.get("/v1/catalog/prices", {"skus": ",".join(batch)}, headers)
+                response.raise_for_status()
+                items = CatalogPrices.model_validate_json(response.content).items
+            except (*UNAVAILABLE, ValueError, httpx.HTTPStatusError) as error:
+                raise CatalogUnavailable("Prix du catalogue indisponibles") from error
+            requested = set(batch)
+            for item in items:
+                if item.sku not in requested or item.sku in prices:
+                    raise CatalogUnavailable("Prix du catalogue incohérents")
+                prices[item.sku] = item.amount
+        return prices
 
 
 class HttpInventory:
@@ -30,6 +79,25 @@ class HttpInventory:
             raise DependencyUnavailable("Corps de réservation inexploitable") from error
         if not isinstance(body, dict) or body.get("status") != "RESERVED":
             raise DependencyUnavailable("La réservation n'est pas dans l'état RESERVED")
+        quantities: dict[str, int] = {}
+        for item in saga.lines:
+            quantities[item.sku] = quantities.get(item.sku, 0) + item.quantity
+        sellers: dict[str, str | None] = {}
+        rows = body.get("lines")
+        if isinstance(rows, list):
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                sku, seller, quantity = row.get("sku"), row.get("seller_id"), row.get("quantity")
+                if not isinstance(sku, str) or sku not in quantities:
+                    continue
+                if sku in sellers:
+                    sellers[sku] = None
+                else:
+                    sellers[sku] = (seller.strip() if isinstance(seller, str) and seller.strip()
+                                    and type(quantity) is int and quantity == quantities[sku] else None)
+        # Conserver les lignes initiales (y compris les SKU répétés), enrichies par le résultat normalisé.
+        saga.lines = tuple(replace(item, seller_id=sellers.get(item.sku)) for item in saga.lines)
         return True
 
     async def _finish(self, saga: Saga, operation: str) -> bool:
@@ -80,3 +148,38 @@ class HttpPayment:
         except (ValueError, AttributeError):
             pass
         return PaymentOutcome.UNKNOWN
+
+
+class HttpDelivery:
+    def __init__(self, dependency: Dependency) -> None:
+        self.dependency = dependency
+
+    async def create(self, saga: Saga) -> bool:
+        try:
+            response = await self.dependency.post("/v1/shipments", {
+                "order_id": saga.order_id, "customer_id": saga.customer_id,
+                "lines": [{"sku": item.sku, "quantity": item.quantity, "seller_id": item.seller_id}
+                          for item in saga.lines],
+            }, {})
+        except UNAVAILABLE:
+            return False
+        if 400 <= response.status_code < 500:
+            logger.error("delivery incohérent : refus %d ; order_id=%s", response.status_code, saga.order_id)
+            return False
+        if response.status_code != 201:
+            return False
+        try:
+            body = response.json()
+        except ValueError:
+            logger.error("réponse delivery illisible ; order_id=%s", saga.order_id)
+            return False
+        sellers = {line.seller_id for line in saga.lines}
+        valid = (isinstance(body, list) and len(body) == len(sellers) and bool(body)
+                 and all(isinstance(row, dict) and isinstance(row.get("id"), str) and row["id"].strip()
+                         and row.get("order_id") == saga.order_id and isinstance(row.get("seller_id"), str)
+                         for row in body)
+                 and {row["seller_id"] for row in body} == sellers
+                 and len({row["id"] for row in body}) == len(sellers))
+        if not valid:
+            logger.error("réponse delivery incohérente ; order_id=%s", saga.order_id)
+        return valid

@@ -1,22 +1,39 @@
-from typing import Annotated, Literal, cast
+from collections.abc import Callable, Coroutine
+from datetime import UTC, datetime
+from typing import Annotated, Any, Literal, cast
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
+from market_common.roles import CUSTOMERS, INTERNAL_READERS, ORDER_CREATORS, SERVICE_ACCOUNTS
 from market_order.application.ports import Orders
 from market_order.application.saga import OrderService
-from market_order.domain.models import BodyMismatch, Conflict, InvalidOrder, Line, OwnershipLost
-from pydantic import BaseModel, Field
-
-router = APIRouter(prefix="/v1/orders", tags=["orders"])
+from market_order.domain.models import BodyMismatch, CatalogUnavailable, Conflict, InvalidOrder, Line, OwnershipLost
+from pydantic import AfterValidator, AwareDatetime, BaseModel, Field
 
 
-class OrderLine(BaseModel):
+def in_utc(value: datetime) -> datetime:
+    return value.astimezone(UTC)
+
+
+UtcDatetime = Annotated[AwareDatetime, AfterValidator(in_utc)]
+
+
+class OrderLineBase(BaseModel):
     sku: str = Field(min_length=1)
     quantity: int = Field(strict=True, ge=1, le=2147483647)
 
 
+class OrderLineRequest(OrderLineBase):
+    sku: str = Field(min_length=1, max_length=64)
+
+
+class OrderLine(OrderLineBase):
+    unit_price_gbp: Annotated[str, Field(pattern=r"^\d+\.\d{2}$")] | None = None
+
+
 class OrderRequest(BaseModel):
-    lines: list[OrderLine] = Field(min_length=1)
+    lines: list[OrderLineRequest] = Field(min_length=1, max_length=50)
 
 
 class OrderReply(BaseModel):
@@ -30,16 +47,72 @@ class UnavailableReply(BaseModel):
     detail: str
 
 
+class CatalogUnavailableReply(BaseModel):
+    detail: str
+
+
 class OrderView(BaseModel):
     id: str
     status: Literal["PENDING", "CONFIRMED", "CANCELLED"]
     lines: list[OrderLine]
+    total_gbp: str
+    created_at: UtcDatetime
+    customer_id: str | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+        description="Renvoyé uniquement aux comptes de service.",
+    )
+
+
+class OrderPage(BaseModel):
+    items: list[OrderView]
+    total: int
+
+
+class HourlyOrders(BaseModel):
+    hour: UtcDatetime
+    orders: int
+
+
+class OrderSummary(BaseModel):
+    orders_total: int
+    orders_today: int
+    revenue_gbp: str
+    hourly: list[HourlyOrders]
+    payment_failure_rate_percent: float | None
+    units_per_hour_by_sku: dict[str, float]
+    sales_window_hours: int = Field(ge=1)
 
 
 def identity(x_user_id: Annotated[str | None, Header()] = None) -> str:
     if not x_user_id:
         raise HTTPException(401, "Identité requise")
     return x_user_id
+
+
+def require_creator(
+    customer: Annotated[str, Depends(identity)],
+    x_user_role: Annotated[str | None, Header()] = None,
+) -> str:
+    if x_user_role not in ORDER_CREATORS:
+        raise HTTPException(403, "Rôle insuffisant")
+    return customer
+
+
+class OrderRoute(APIRoute):
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        handle = super().get_route_handler()
+        if "POST" not in (self.methods or ()):
+            return handle
+
+        async def authorize_then_parse(request: Request) -> Response:
+            # FastAPI décode le JSON avant de résoudre les dépendances de la route.
+            require_creator(identity(request.headers.get("X-User-Id")), request.headers.get("X-User-Role"))
+            return await handle(request)
+
+        return authorize_then_parse
+
+
+router = APIRouter(prefix="/v1/orders", tags=["orders"], route_class=OrderRoute)
 
 
 @router.post(
@@ -49,14 +122,18 @@ def identity(x_user_id: Annotated[str | None, Header()] = None) -> str:
     responses={
         400: {"description": "Clé requise"},
         401: {"description": "Identité requise"},
+        403: {"description": "Rôle insuffisant"},
         409: {"description": "Commande en cours ou stock indisponible"},
-        503: {"description": "Dépendance indisponible ou issue non établie", "model": UnavailableReply},
+        503: {
+            "description": "Dépendance indisponible, expéditions non créées ou issue non établie",
+            "model": UnavailableReply | CatalogUnavailableReply,
+        },
     },
 )
 async def create(
     body: OrderRequest,
     request: Request,
-    customer: Annotated[str, Depends(identity)],
+    customer: Annotated[str, Depends(require_creator)],
     idempotency_key: Annotated[str | None, Header()] = None,
     x_simulate_failure: Annotated[str | None, Header()] = None,
 ) -> JSONResponse:
@@ -70,6 +147,8 @@ async def create(
             tuple(Line(item.sku, item.quantity) for item in body.lines),
             x_simulate_failure == "payment",
         )
+    except CatalogUnavailable as error:
+        raise HTTPException(503, str(error)) from error
     except (BodyMismatch, InvalidOrder) as error:
         raise HTTPException(422, str(error)) from error
     except (Conflict, OwnershipLost) as error:
@@ -77,22 +156,71 @@ async def create(
     return JSONResponse(status_code=result.code, content=result.body)
 
 
+def read_scope(
+    customer: Annotated[str, Depends(identity)],
+    x_user_role: Annotated[str | None, Header()] = None,
+) -> str | None:
+    if x_user_role in INTERNAL_READERS:
+        return None
+    if x_user_role in CUSTOMERS:
+        return customer
+    raise HTTPException(403, "Rôle insuffisant")
+
+
+@router.get(
+    "",
+    response_model=OrderPage,
+    responses={401: {"description": "Identité requise"}, 403: {"description": "Rôle insuffisant"}},
+)
+async def list_orders(
+    request: Request,
+    customer_scope: Annotated[str | None, Depends(read_scope)],
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    offset: Annotated[int, Query(ge=0, le=2**63 - 1)] = 0,
+    x_user_role: Annotated[str | None, Header()] = None,
+) -> dict[str, object]:
+    repository = cast(Orders, request.app.state.orders)
+    return await repository.list_orders(
+        customer_scope, limit, offset, include_customer_id=x_user_role in SERVICE_ACCOUNTS,
+    )
+
+
+def require_internal_reader(
+    _user_id: Annotated[str, Depends(identity)],
+    x_user_role: Annotated[str | None, Header()] = None,
+) -> None:
+    if x_user_role not in INTERNAL_READERS:
+        raise HTTPException(403, "Rôle insuffisant")
+
+
+@router.get(
+    "/summary",
+    dependencies=[Depends(require_internal_reader)],
+    response_model=OrderSummary,
+    responses={401: {"description": "Identité requise"}, 403: {"description": "Rôle insuffisant"}},
+)
+async def summary(request: Request) -> dict[str, object]:
+    repository = cast(Orders, request.app.state.orders)
+    return await repository.summary()
+
+
 @router.get(
     "/{order_id}",
     response_model=OrderView,
     responses={
         401: {"description": "Identité requise"},
+        403: {"description": "Rôle insuffisant"},
         404: {"description": "Commande inconnue"},
     },
 )
 async def get(
     order_id: str,
     request: Request,
-    customer: Annotated[str, Depends(identity)],
+    customer_scope: Annotated[str | None, Depends(read_scope)],
     x_user_role: Annotated[str | None, Header()] = None,
 ) -> dict[str, object]:
     repository = cast(Orders, request.app.state.orders)
-    order = await repository.get(order_id, customer, x_user_role == "ops")
+    order = await repository.get(order_id, customer_scope, include_customer_id=x_user_role in SERVICE_ACCOUNTS)
     if order is None:
         raise HTTPException(404, "Commande inconnue")
     return order

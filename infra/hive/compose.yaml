@@ -1,0 +1,26 @@
+services:
+  hive-metastore:
+    profiles: [data]
+    build:
+      context: ../..
+      dockerfile: infra/hive/Dockerfile
+    user: hive
+    mem_limit: 1g
+    ports:
+      - "127.0.0.1:9083:9083"
+    environment:
+      HIVE_DB_PASSWORD: ${HIVE_DB_PASSWORD:?}
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minio-local}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?}
+    depends_on:
+      postgres:
+        condition: service_healthy
+        # Le profil data seul sert aussi aux étapes batch sans Hive.
+        required: false
+    healthcheck:
+      test: [CMD, bash, -c, "exec 3<>/dev/tcp/127.0.0.1/9083"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s

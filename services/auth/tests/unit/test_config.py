@@ -10,6 +10,9 @@ def environment(monkeypatch):
         "JWT_AUDIENCE": "unit-market", "JWT_PRIVATE_KEY_PATH": "/unused/private.pem",
         "JWT_PUBLIC_KEY_PATH": "/unused/public.pem", "DEMO_CLIENT_PASSWORD": "unit-client",
         "DEMO_SELLER_PASSWORD": "unit-seller", "DEMO_OPS_PASSWORD": "unit-ops",
+        "DEMO_ADMIN_PASSWORD": "unit-admin", "DEMO_CATALOG_MANAGER_PASSWORD": "unit-catalog-manager",
+        "DEMO_ANALYST_PASSWORD": "unit-analyst", "DEMO_LOGISTICS_PASSWORD": "unit-logistics",
+        "DEMO_CUSTOMER_PASSWORD": "unit-customer",
     }
     for key, value in values.items():
         monkeypatch.setenv(key, value)
@@ -38,6 +41,14 @@ def test_config_reads_exact_environment_names_and_non_secret_defaults(environmen
     assert settings.database_url().username == "auth_svc"
     assert settings.database_url().password == environment["AUTH_DB_PASSWORD"]
     assert "unit-db-password" not in repr(settings)
+
+
+def test_demo_passwords_are_read_from_each_new_role_variable(environment):
+    settings = Settings.model_validate({})
+    for role in ("admin", "catalog_manager", "analyst", "logistics", "customer"):
+        password = getattr(settings, f"demo_{role}_password")
+        assert password.get_secret_value() == environment[f"DEMO_{role.upper()}_PASSWORD"]
+        assert password.get_secret_value() not in repr(settings)
 
 
 def test_missing_secret_is_required_and_errors_hide_inputs(environment, monkeypatch):

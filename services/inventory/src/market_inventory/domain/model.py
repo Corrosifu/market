@@ -34,10 +34,17 @@ class Line:
 
 
 @dataclass(frozen=True)
+class ReservedLine:
+    sku: str
+    quantity: int
+    seller_id: str | None
+
+
+@dataclass(frozen=True)
 class Reservation:
     order_id: str
     status: Status
-    lines: tuple[Line, ...]
+    lines: tuple[ReservedLine, ...]
 
 
 @dataclass(frozen=True)

@@ -13,6 +13,11 @@ async def restore_accounts(settings: Settings, users: PostgresUsers, passwords: 
         Role.CLIENT: settings.demo_client_password.get_secret_value(),
         Role.SELLER: settings.demo_seller_password.get_secret_value(),
         Role.OPS: settings.demo_ops_password.get_secret_value(),
+        Role.ADMIN: settings.demo_admin_password.get_secret_value(),
+        Role.CATALOG_MANAGER: settings.demo_catalog_manager_password.get_secret_value(),
+        Role.ANALYST: settings.demo_analyst_password.get_secret_value(),
+        Role.LOGISTICS: settings.demo_logistics_password.get_secret_value(),
+        Role.CUSTOMER: settings.demo_customer_password.get_secret_value(),
     })
 
 

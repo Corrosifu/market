@@ -1,9 +1,10 @@
 """Saga persistée, sans transaction de base traversant un appel sortant."""
 
 import logging
+from dataclasses import replace
 from decimal import Decimal
 
-from market_order.application.ports import Inventory, Orders, Payment
+from market_order.application.ports import Catalog, Delivery, Inventory, Orders, Payment
 from market_order.domain.models import (
     DependencyUnavailable,
     InvalidOrder,
@@ -20,18 +21,33 @@ logger = logging.getLogger(__name__)
 
 class OrderService:
     def __init__(
-        self, orders: Orders, inventory: Inventory, payment: Payment, unit_price: Decimal, stuck_seconds: float
+        self, orders: Orders, inventory: Inventory, payment: Payment, unit_price: Decimal, stuck_seconds: float,
+        delivery: Delivery | None = None,
+        *,
+        catalog: Catalog,
     ) -> None:
         self.orders, self.inventory, self.payment = orders, inventory, payment
+        self.delivery, self.catalog = delivery, catalog
+        if delivery is None:
+            logger.warning("DELIVERY_URL vide : étape expéditions sautée en mode local")
         self.unit_price, self.stuck_seconds = unit_price, stuck_seconds
         # Le service est mono-worker : aucune reprise locale ne prend une requête encore active.
         self.active: set[str] = set()
 
     async def create(self, customer_id: str, key: str, lines: tuple[Line, ...], simulate: bool) -> Reply:
-        total = sum(item.quantity for item in lines) * self.unit_price
-        if not lines or total <= 0 or total > Decimal("9999999999.99"):
+        if not lines:
+            raise InvalidOrder("La commande doit contenir au moins une ligne")
+        existing = await self.orders.replay(customer_id, key, lines)
+        if existing is not None:
+            return existing
+        skus = tuple(dict.fromkeys(item.sku for item in lines))
+        catalog_prices = await self.catalog.prices(skus)
+        prices = {sku: catalog_prices.get(sku, self.unit_price) for sku in skus}
+        total = sum((prices[line.sku] * line.quantity for line in lines), Decimal(0))
+        if total <= 0 or total > Decimal("9999999999.99"):
             raise InvalidOrder("Le montant doit tenir dans NUMERIC(12,2)")
-        started = await self.orders.begin(customer_id, key, lines, total, simulate)
+        priced_lines = tuple(replace(line, unit_price_gbp=prices[line.sku]) for line in lines)
+        started = await self.orders.begin(customer_id, key, priced_lines, total, simulate)
         if isinstance(started, Reply):
             return started
         self.active.add(started.order_id)
@@ -87,6 +103,14 @@ class OrderService:
         if saga.step == Step.CAPTURED:
             if not await self.inventory.confirm(saga):
                 return await self.pending(saga)
+            await self.orders.checkpoint(saga, Step.SHIPPING)
+        if saga.step == Step.SHIPPING:
+            if self.delivery is not None:
+                if any(not line.seller_id or not line.seller_id.strip() for line in saga.lines):
+                    logger.error("vendeur absent : expéditions suspendues ; order_id=%s", saga.order_id)
+                    return await self.pending(saga)
+                if not await self.delivery.create(saga):
+                    return await self.pending(saga)
             reply = Reply(201, {"id": saga.order_id, "status": "CONFIRMED"})
             await self.orders.finish(saga, True, None, reply)
             return reply

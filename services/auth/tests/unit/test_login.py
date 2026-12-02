@@ -1,15 +1,26 @@
 import asyncio
+from uuid import uuid4
 
 import pytest
 from argon2.exceptions import VerifyMismatchError
 from market_auth.application.login import LoginService
-from market_auth.domain.identity import InvalidCredentials, LoginThrottled
+from market_auth.domain.identity import InvalidCredentials, LoginThrottled, Principal, Role, User
 from market_auth.domain.throttle import FailureLimiter
 
 
 @pytest.fixture
 def service(users, passwords, tokens):
     return LoginService(users, passwords, tokens, FailureLimiter(10, 300))
+
+
+@pytest.mark.anyio
+async def test_login_refuses_service_account_even_with_valid_password(service, users, passwords):
+    email = "service_account@market.test"
+    encoded = await passwords.hash("unit-pass")
+    await users.upsert([User(Principal(uuid4(), Role("service_account")), email, encoded)])
+
+    with pytest.raises(InvalidCredentials):
+        await service.login(email, "unit-pass")
 
 
 @pytest.mark.anyio

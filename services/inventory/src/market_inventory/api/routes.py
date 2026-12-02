@@ -1,7 +1,8 @@
 from dataclasses import asdict
-from typing import Annotated, cast
+from typing import Annotated, Any, cast
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
+from market_common.roles import INTERNAL_READERS, STOCK_WRITERS, has_role
 from market_inventory.application.ports import Inventory
 from market_inventory.domain.model import InvalidReservation, Line, ReservationConflict, Status, UnknownReservation
 from pydantic import BaseModel, Field
@@ -19,16 +20,61 @@ class ReservationRequest(BaseModel):
     lines: Annotated[list[ReservationLine], Field(min_length=1)]
 
 
+class ReservedReservationLine(ReservationLine):
+    seller_id: str | None
+
+
 class ReservationResponse(BaseModel):
     order_id: str
     status: Status
-    lines: list[ReservationLine]
+    lines: list[ReservedReservationLine]
 
 
 class StockResponse(BaseModel):
     sku: str
     available: int
     reserved: int
+
+
+class StockList(BaseModel):
+    items: list[StockResponse]
+    total: int
+
+
+StockText = Annotated[str, Field(min_length=1, pattern=r"^[^\u0000]+$")]
+
+
+class StockUpdate(BaseModel):
+    available: int = Field(strict=True, ge=0, le=2147483647)
+    seller_id: StockText | None = None
+
+
+ACCESS_ERRORS: dict[int | str, dict[str, Any]] = {
+    401: {"description": "Identité absente"},
+    403: {"description": "Rôle insuffisant"},
+}
+
+
+def identity_role(
+    x_user_id: Annotated[str | None, Header()] = None,
+    x_user_role: Annotated[str | None, Header()] = None,
+) -> str:
+    if not x_user_id or not x_user_role:
+        raise HTTPException(401, "Identité absente")
+    return x_user_role
+
+
+IdentityRole = Annotated[str, Depends(identity_role)]
+
+
+def internal_reader(role: IdentityRole) -> None:
+    if not has_role(role, INTERNAL_READERS):
+        raise HTTPException(403, "Rôle insuffisant")
+
+
+def stock_writer(role: IdentityRole) -> None:
+    if not has_role(role, STOCK_WRITERS):
+        raise HTTPException(403, "Rôle insuffisant")
 
 
 def repository(request: Request) -> Inventory:
@@ -75,9 +121,50 @@ async def release(order_id: str, request: Request) -> Response:
     return await finish(order_id, Status.RELEASED, request)
 
 
-@router.get("/v1/inventory/{sku}", response_model=StockResponse, responses={404: {"description": "Stock inconnu"}})
-async def stock(sku: str, request: Request) -> dict[str, object]:
+@router.get(
+    "/v1/inventory", dependencies=[Depends(internal_reader)], response_model=StockList, responses=ACCESS_ERRORS,
+)
+async def list_stock(
+    request: Request,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0, le=9223372036854775807)] = 0,
+    skus: Annotated[StockText | None, Query(description="SKU séparés par des virgules")] = None,
+) -> dict[str, object]:
+    sku_filter = None if skus is None else [value.strip() for value in skus.split(",")]
+    if sku_filter is not None and not all(sku_filter):
+        raise HTTPException(422, "SKU vides interdits")
+    items, total = await repository(request).list_stock(limit, offset, sku_filter)
+    return {"items": [asdict(item) for item in items], "total": total}
+
+
+@router.get(
+    "/v1/inventory/{sku}", dependencies=[Depends(internal_reader)], response_model=StockResponse,
+    responses={**ACCESS_ERRORS, 404: {"description": "Stock inconnu"}},
+)
+async def stock(sku: StockText, request: Request) -> dict[str, object]:
     result = await repository(request).stock(sku)
     if result is None:
         raise HTTPException(404, "Stock inconnu")
     return asdict(result)
+
+
+@router.put(
+    "/v1/inventory/{sku}", dependencies=[Depends(stock_writer)], response_model=StockResponse,
+    responses=ACCESS_ERRORS,
+)
+async def put_stock(sku: StockText, body: StockUpdate, request: Request) -> dict[str, object]:
+    return asdict(await repository(request).set_stock(sku, body.available, body.seller_id))
+
+
+@router.delete(
+    "/v1/inventory/{sku}", dependencies=[Depends(stock_writer)], status_code=204,
+    responses={**ACCESS_ERRORS, 404: {"description": "Stock inconnu"}, 409: {"description": "Stock déjà réservé"}},
+)
+async def delete_stock(sku: StockText, request: Request) -> Response:
+    try:
+        deleted = await repository(request).delete_stock(sku)
+    except ReservationConflict as error:
+        raise HTTPException(409, str(error)) from error
+    if not deleted:
+        raise HTTPException(404, "Stock inconnu")
+    return Response(status_code=204)
