@@ -7,6 +7,7 @@ from typing import cast
 import httpx
 from fastapi import FastAPI
 from market_common import configure_logging, configure_uvicorn_logging, health_router
+from market_common.telemetry import configure_telemetry, get_metrics_registry, instrument_engine
 
 from market_order.adapters.dependencies import Dependency
 from market_order.adapters.gateways import HttpCatalog, HttpDelivery, HttpInventory, HttpPayment
@@ -14,7 +15,7 @@ from market_order.adapters.kafka import KafkaPublisher
 from market_order.adapters.postgres import PostgresOrders
 from market_order.api.routes import router
 from market_order.application.saga import OrderService
-from market_order.config import Settings, create_engine
+from market_order.config import ServiceSettings, Settings, create_engine
 
 logger = logging.getLogger(__name__)
 
@@ -34,12 +35,14 @@ async def periodic(stop: asyncio.Event, interval: float, operation: Callable[[],
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = Settings.model_validate({})
-    configure_logging(settings.service_name, settings.log_level)
-    configure_uvicorn_logging()
     engine = create_engine(settings)
+    instrument_engine(engine, tracer_provider=app.state.market_telemetry_provider)
     http = httpx.AsyncClient(trust_env=False)
     publisher = KafkaPublisher(settings.kafka_bootstrap_servers, settings.kafka_delivery_timeout_seconds)
-    repository = PostgresOrders(engine, settings)
+    repository = PostgresOrders(engine, settings, metrics_registry=get_metrics_registry(app))
+    catalog = HttpCatalog(
+        Dependency("catalog", str(settings.catalog_url), settings.catalog_timeout_seconds, http, settings)
+    )
     service = OrderService(
         repository,
         HttpInventory(
@@ -53,11 +56,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings.saga_stuck_seconds,
         delivery=(HttpDelivery(Dependency("delivery", settings.delivery_url, settings.delivery_timeout_seconds,
                                           http, settings)) if settings.delivery_url else None),
-        catalog=HttpCatalog(
-            Dependency("catalog", str(settings.catalog_url), settings.catalog_timeout_seconds, http, settings)
-        ),
+        catalog=catalog,
     )
-    app.state.orders, app.state.service = repository, service
+    app.state.orders, app.state.service, app.state.catalog = repository, service, catalog
     stop = asyncio.Event()
 
     async def recover() -> None:
@@ -85,7 +86,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 def create_app() -> FastAPI:
+    settings = ServiceSettings()
+    configure_logging(settings.service_name, settings.log_level)
+    configure_uvicorn_logging()
     app = FastAPI(title="Market Order", version="1.0.0", lifespan=lifespan)
+    configure_telemetry(app, settings.service_name)
+    app.state.data_is_synthetic = settings.order_data_is_synthetic
 
     async def ready() -> bool:
         return await cast(PostgresOrders, app.state.orders).ready()

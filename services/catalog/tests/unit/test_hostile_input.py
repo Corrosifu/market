@@ -111,6 +111,7 @@ def test_graphql_writer_creates_product_with_the_same_offer_and_stock(
 @pytest.mark.parametrize(("headers", "code"), [
     ({}, "UNAUTHENTICATED"),
     ({**HEADERS, "X-User-Role": Role.SERVICE_ACCOUNT}, "FORBIDDEN"),
+    ({**HEADERS, "X-User-Role": Role.CUSTOMER}, "FORBIDDEN"),
 ])
 def test_graphql_creation_has_access_error_codes(
     client: TestClient, repo: InMemoryCatalog, headers: dict[str, str], code: str,
@@ -120,8 +121,21 @@ def test_graphql_creation_has_access_error_codes(
         "variables": {"input": {"title": "", "category": "books", "priceGbp": "0.00", "initialStock": -1}},
     })
 
+    assert response.status_code == 200
     [error] = response.json()["errors"]
     assert error["extensions"]["code"] == code
+    assert not repo.products and not repo.offers
+
+
+def test_graphql_batch_is_rejected_without_writing(client: TestClient, repo: InMemoryCatalog) -> None:
+    operation = {
+        "query": CREATE_PRODUCT,
+        "variables": {"input": {"title": "Livre", "category": "books", "priceGbp": "10.00", "initialStock": 0}},
+    }
+
+    response = client.post("/v1/catalog/graphql", headers=HEADERS, json=[operation, operation])
+
+    assert 400 <= response.status_code < 500, response.text
     assert not repo.products and not repo.offers
 
 

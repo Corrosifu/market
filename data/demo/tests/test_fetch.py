@@ -98,3 +98,41 @@ def test_cached_zip_is_readable_by_other_users(tmp_path):
         pass
 
     assert (tmp_path / "Market_English_v3.zip").stat().st_mode & 0o044 == 0o044
+
+
+def test_stale_cached_zip_is_discarded_and_redownloaded(tmp_path):
+    from data.demo.fetch import ARCHIVE_NAME
+
+    (tmp_path / ARCHIVE_NAME).write_bytes(archive_bytes("old.py"))
+    payload = archive_bytes()
+    manifest = {"url": "https://example.invalid/data.zip", "sha256": hashlib.sha256(payload).hexdigest()}
+    calls, verified = [], []
+
+    def download(url, path):
+        calls.append(url)
+        path.write_bytes(payload)
+
+    with prepared_dataset(manifest, tmp_path, download=download, verify=verified.append) as root:
+        assert (root / "verify.py").exists()
+        assert not (root / "old.py").exists()
+    assert calls == [manifest["url"]]
+    assert len(verified) == 1
+    assert (tmp_path / ARCHIVE_NAME).read_bytes() == payload
+
+
+def test_stale_cache_with_corrupt_download_stays_fatal(tmp_path):
+    from data.demo.fetch import ARCHIVE_NAME
+
+    (tmp_path / ARCHIVE_NAME).write_bytes(archive_bytes("old.py"))
+    manifest = {"url": "https://example.invalid/data.zip", "sha256": "1" * 64}
+    verified = []
+
+    def download(url, path):
+        path.write_bytes(archive_bytes("other.py"))
+
+    with pytest.raises(IntegrityError, match="téléchargement"):
+        with prepared_dataset(manifest, tmp_path, download=download, verify=verified.append):
+            pytest.fail("Le paquet non vérifié ne doit pas être préparé")
+    assert not verified
+    assert not list(tmp_path.rglob("old.py")) and not list(tmp_path.rglob("other.py"))
+    assert not list(tmp_path.glob("*.download"))

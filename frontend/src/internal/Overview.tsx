@@ -43,11 +43,11 @@ function HourlyChart({ hourly }: { hourly: HourlyOrders[] }) {
     {hourly.length === 0 ? <Empty>Aucun volume horaire disponible.</Empty> :
       <ul className="plain-list internal-chart">
         {hourly.map(({ hour, orders }) => <li key={hour}>
-          <time dateTime={hour} className="muted">{hourLabel.format(new Date(hour))}</time>
-          <span className="internal-bar" aria-hidden="true">
-            <span style={{ inlineSize: `${100 * orders / maximum}%` }} />
-          </span>
           <span className="internal-number">{number.format(orders)}</span>
+          <span className="internal-column" aria-hidden="true">
+            <span style={{ blockSize: `${100 * orders / maximum}%` }} />
+          </span>
+          <time dateTime={hour} className="muted">{hourLabel.format(new Date(hour))}</time>
         </li>)}
       </ul>}
   </section>;
@@ -187,6 +187,8 @@ export function OverviewTab({ token, liveEvent, stockLink }: {
   useAnnouncement(liveCount === undefined ? undefined
     : liveCount === 0 ? "Aucune alerte en cours." : `Alertes en cours · ${number.format(liveCount)}.`);
 
+  const alertsBlock = (liveEvent || "data" in state) && <Alerts items={liveEvent?.alerts ?? ("data" in state ? state.data.alerts : [])} />;
+
   return <>
     {state.kind === "loading" && <Loading label="Chargement des indicateurs" />}
     {(state.kind === "error" || state.kind === "stale") &&
@@ -195,15 +197,16 @@ export function OverviewTab({ token, liveEvent, stockLink }: {
       <Indicators data={state.data} />
       <div className="row">
         <button className="button" type="button" disabled={updating} onClick={refresh}>Actualiser les indicateurs</button>
-        <span className="muted">Âge des données : {number.format(state.data.data_age_seconds)} s</span>
+        <span className="muted">Âge des données : {number.format(Math.round(state.data.data_age_seconds))} s</span>
         {updating && <span className="muted" role="status">Actualisation…</span>}
       </div>
+      {alertsBlock}
       <div className="split">
         <HourlyChart hourly={state.data.hourly} />
         <StockTension items={state.data.stock_tension} salesWindowHours={state.data.sales_window_hours}
           stockLink={stockLink} />
       </div>
     </>}
-    {(liveEvent || "data" in state) && <Alerts items={liveEvent?.alerts ?? ("data" in state ? state.data.alerts : [])} />}
+    {!("data" in state) && alertsBlock}
   </>;
 }

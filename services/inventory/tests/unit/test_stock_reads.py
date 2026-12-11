@@ -49,3 +49,32 @@ def test_stock_page_counts_matches_and_keeps_total_beyond_last_page(client):
 def test_anonymous_single_stock_and_grouped_stock_require_identity(client):
     assert client.get("/v1/inventory/a").status_code == 401
     assert client.get("/v1/inventory?skus=a").status_code == 401
+
+
+def test_stock_filter_accepts_at_most_fifty_skus(client):
+    headers = {"X-User-Id": "caller", "X-User-Role": "service_account"}
+    skus = ["a", *(f"sku-{index}" for index in range(49))]
+    assert client.get("/v1/inventory", params={"skus": ",".join(skus)}, headers=headers).status_code == 200
+    assert client.get("/v1/inventory", params={"skus": ",".join([*skus, "a"])}, headers=headers).status_code == 422
+
+
+@pytest.mark.parametrize("method,kwargs", [("GET", {}), ("PUT", {"json": {"available": 7}}), ("DELETE", {})])
+def test_stock_path_rejects_an_oversized_sku(client, method, kwargs):
+    headers = {"X-User-Id": "actor", "X-User-Role": "logistics"}
+    response = client.request(method, f"/v1/inventory/{'a' * 65}", headers=headers, **kwargs)
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["path", "sku"]
+
+
+def test_stock_filter_limits_each_sku_to_64_characters(client):
+    headers = {"X-User-Id": "caller", "X-User-Role": "service_account"}
+    for length, status in ((64, 200), (65, 422)):
+        params = {"skus": f"a,{'b' * length}"}
+        assert client.get("/v1/inventory", params=params, headers=headers).status_code == status
+
+
+def test_stock_filter_limits_the_raw_list_length(client):
+    headers = {"X-User-Id": "caller", "X-User-Role": "service_account"}
+    skus = ",".join(["a" * 64] * 50)
+    assert client.get("/v1/inventory", params={"skus": skus}, headers=headers).status_code == 200
+    assert client.get("/v1/inventory", params={"skus": skus + " "}, headers=headers).status_code == 422

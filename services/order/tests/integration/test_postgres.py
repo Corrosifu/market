@@ -186,3 +186,79 @@ async def test_order_quotes_each_sku_and_replays_without_repricing(postgres):
         result = await conn.execute(text("SELECT sku, unit_price_gbp FROM orders.order_lines"))
         prices = {sku: price for sku, price in result}
         assert prices == {"a": Decimal("7.25"), "b": Decimal("2.30"), "unknown": Decimal("10.00")}
+
+
+@pytest.mark.anyio
+async def test_saga_metrics_count_persisted_transitions_once_across_recovery(postgres):
+    from market_common.telemetry import get_metrics_registry
+    from market_order.domain.models import Line, Reason, Reply, Saga, Step
+
+    app = create_app()
+    registry = get_metrics_registry(app)
+    orders = PostgresOrders(postgres, metrics_registry=registry)
+    saga = await orders.begin("customer", "key", (Line("sku", 1, unit_price_gbp=Decimal("10")),), Decimal("10"), False)
+    assert isinstance(saga, Saga)
+    await orders.checkpoint(saga, Step.RESERVING)
+    await orders.checkpoint(saga, Step.RESERVED)
+    await orders.checkpoint(saga, Step.PAYING)
+    await orders.checkpoint(saga, Step.RELEASING, Reason.PAYMENT_DECLINED, 201)
+
+    for step in (Step.RESERVING, Step.RESERVED, Step.PAYING, Step.RELEASING):
+        assert registry.get_sample_value("market_saga_orders_total", {"state": step.value}) == 1
+    assert registry.get_sample_value("market_saga_compensations_total", {"reason": "payment_failed"}) == 1
+
+    restarted_app = create_app()
+    restarted_registry = get_metrics_registry(restarted_app)
+    restarted_orders = PostgresOrders(postgres, metrics_registry=restarted_registry)
+    recovered = await restarted_orders.claim_stale(0, set())
+    assert recovered is not None and recovered.step == Step.RELEASING
+    await restarted_orders.checkpoint(recovered, Step.RELEASING, Reason.PAYMENT_DECLINED, 201)
+    reply = Reply(201, {"id": saga.order_id, "status": "CANCELLED"})
+    await restarted_orders.finish(recovered, False, Reason.PAYMENT_DECLINED, reply)
+    await restarted_orders.finish(recovered, False, Reason.PAYMENT_DECLINED, reply)
+
+    assert restarted_registry.get_sample_value("market_saga_orders_total", {"state": "RELEASING"}) in (None, 0)
+    assert restarted_registry.get_sample_value("market_saga_compensations_total", {"reason": "payment_failed"}) in (
+        None, 0,
+    )
+    assert restarted_registry.get_sample_value("market_saga_orders_total", {"state": "DONE"}) == 1
+
+
+@pytest.mark.anyio
+async def test_best_sellers_ranks_confirmed_units_in_a_window_anchored_on_the_last_confirmed_order(postgres):
+    last = datetime(2026, 5, 20, 12, 0, tzinfo=UTC)
+    orders = [
+        ("last", last, "CONFIRMED"), ("early", last - timedelta(days=29), "CONFIRMED"),
+        ("old", last - timedelta(days=30), "CONFIRMED"),  # borne exclue : ordered_at > ancre - 30 jours
+        ("cancelled", last - timedelta(days=1), "CANCELLED"), ("pending", last - timedelta(days=1), "PENDING"),
+        ("later-pending", last + timedelta(days=3), "PENDING"),  # ne déplace pas l'ancre
+    ]
+    lines = [
+        ("last", "b", 2), ("last", "c", 2), ("early", "a", 2), ("early", "b", 1), ("early", "d", 5),
+        ("old", "old-only", 50), ("cancelled", "cancelled-only", 40), ("pending", "pending-only", 40),
+        ("later-pending", "pending-only", 40),
+    ]
+    async with postgres.begin() as conn:
+        await conn.execute(text("""INSERT INTO orders.orders (id, ordered_at, customer_id, status, total_gbp)
+            VALUES (:id, :at, 'secret-customer', :status, 10)"""),
+                           [{"id": i, "at": at, "status": status} for i, at, status in orders])
+        await conn.execute(text("""INSERT INTO orders.order_lines (id, order_id, sku, quantity, unit_price_gbp)
+            VALUES (:id, :order, :sku, :q, 1)"""),
+                           [{"id": f"line-{n}", "order": o, "sku": sku, "q": q} for n, (o, sku, q) in enumerate(lines)])
+    repository = PostgresOrders(postgres)
+
+    items = await repository.best_sellers(10, 30)
+    assert items == [("d", 5), ("b", 3), ("a", 2), ("c", 2)]  # égalité a/c à 2 : départage par SKU
+    assert all(type(units) is int for _, units in items)
+    assert await repository.best_sellers(2, 30) == [("d", 5), ("b", 3)]
+    assert await repository.best_sellers(10, 1) == [("b", 2), ("c", 2)]
+
+
+@pytest.mark.anyio
+async def test_best_sellers_is_empty_when_no_order_is_confirmed(postgres):
+    async with postgres.begin() as conn:
+        await conn.execute(text("""INSERT INTO orders.orders (id, ordered_at, customer_id, status, total_gbp)
+            VALUES ('p', now(), 'u', 'PENDING', 10)"""))
+        await conn.execute(text("""INSERT INTO orders.order_lines (id, order_id, sku, quantity, unit_price_gbp)
+            VALUES ('l', 'p', 'a', 1, 1)"""))
+    assert await PostgresOrders(postgres).best_sellers(10, 30) == []

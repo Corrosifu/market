@@ -7,7 +7,7 @@
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -33,26 +33,31 @@ from market_catalog.application.products import (
 from market_catalog.application.products import list_products as list_products_use_case
 from market_catalog.domain.model import (
     CatalogError,
+    InvalidRequest,
     NotASeller,
     Offer,
     Product,
     ProductConflict,
     ProductCreationFailed,
     ProductManagementUnavailable,
+    ProductRejected,
     ProductStatus,
     Seller,
     Unauthenticated,
+    UnknownCategory,
     UnknownProduct,
     UnknownSeller,
 )
+from market_catalog.domain.promotion import effective_price
 from market_catalog.settings import (
     DEFAULT_PAGE_SIZE,
     GRAPHQL_MAX_ALIASES,
     GRAPHQL_MAX_DEPTH,
     GRAPHQL_MAX_TOKENS,
+    MAX_ATTRIBUTE_DEPTH,
     MAX_PAGE_SIZE,
 )
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from strawberry.dataloader import DataLoader
 from strawberry.extensions import MaskErrors, MaxAliasesLimiter, MaxTokensLimiter, QueryDepthLimiter
 from strawberry.fastapi import BaseContext, GraphQLRouter
@@ -60,6 +65,34 @@ from strawberry.scalars import JSON
 from strawberry.types import Info
 
 strawberry.enum(Availability)
+
+_INVALID_VALUE = "Valeur invalide."
+_INVALID_NUMBER = "Nombre invalide."
+_OUT_OF_RANGE = "Valeur hors limites."
+_VALIDATION_MESSAGES = {
+    "string_pattern_mismatch": "Format invalide.",
+    "string_too_short": "Valeur trop courte.",
+    "string_too_long": "Valeur trop longue.",
+    "missing": "Champ obligatoire.",
+    "int_parsing": _INVALID_NUMBER,
+    "int_parsing_size": _INVALID_NUMBER,
+    "int_from_float": _INVALID_NUMBER,
+    "int_type": _INVALID_NUMBER,
+    "float_parsing": _INVALID_NUMBER,
+    "float_type": _INVALID_NUMBER,
+    "decimal_parsing": _INVALID_NUMBER,
+    "decimal_type": _INVALID_NUMBER,
+    "finite_number": _INVALID_NUMBER,
+    "greater_than_equal": _OUT_OF_RANGE,
+    "less_than_equal": _OUT_OF_RANGE,
+    "extra_forbidden": "Champ non autorisé.",
+}
+_PRODUCT_VALIDATOR_MESSAGES = {
+    "valeur nulle interdite",
+    "nom d'attribut invalide",
+    "entier d'attribut hors de 64 bits",
+    f"attributs imbriqués sur plus de {MAX_ATTRIBUTE_DEPTH} niveaux",
+}
 
 
 class CatalogContext(BaseContext):
@@ -69,6 +102,7 @@ class CatalogContext(BaseContext):
         self.repo: CatalogRepository = request.app.state.catalog
         self.inventory = get_inventory(request)
         self.low_stock_threshold = get_low_stock_threshold(request)
+        self.now = datetime.now(UTC)  # un seul instant par requête : tous les prix s'évaluent à la même date
         self.role = request.headers.get("X-User-Role")
         self.user_id = request.headers.get("X-User-Id")
 
@@ -102,8 +136,11 @@ class SellerType:
 
 @strawberry.type(name="Price")
 class PriceType:
-    amount: str
+    amount: str  # prix à payer en ce moment, remise comprise
     currency: str
+    list_amount: str | None  # prix catalogue, seulement pendant une promotion
+    discount_percent: int | None
+    promotion_ends_at: datetime | None
 
 
 @strawberry.type(name="ProductImage")
@@ -140,7 +177,11 @@ class ProductType:
     @strawberry.field
     async def price(self, info: Info[CatalogContext, None]) -> PriceType | None:
         offer = await self._offer(info.context)
-        return None if offer is None else PriceType(amount=offer.amount, currency=offer.currency)
+        if offer is None:
+            return None
+        price = effective_price(offer, info.context.now)
+        return PriceType(amount=price.amount, currency=offer.currency, list_amount=price.list_amount,
+                         discount_percent=price.percent, promotion_ends_at=price.ends_at)
 
     async def _offer(self, context: CatalogContext) -> Offer | None:
         return self.known_view.offer if self.known_view else await context.offer_loader.load(str(self.id))
@@ -180,6 +221,55 @@ def graphql_error(err: CatalogError) -> GraphQLError:
     else:
         code = "BAD_USER_INPUT"
     return GraphQLError(str(err), extensions={"code": code})
+
+
+def _invalid_product(issues: Iterable[tuple[str, str]]) -> GraphQLError:
+    fields: list[dict[str, str]] = []
+    extensions: dict[str, Any] = {"code": "BAD_USER_INPUT", "fields": fields}
+    seen: set[tuple[str, str]] = set()
+    for path, message in issues:
+        path = path[:80]
+        if (path, message) in seen:
+            continue
+        if len(fields) == 20:
+            extensions["truncated"] = True
+            break
+        seen.add((path, message))
+        fields.append({"path": path, "message": message})
+    return GraphQLError("Produit invalide.", extensions=extensions)
+
+
+def _validate_input[Model: BaseModel](model: type[Model], values: dict[str, Any]) -> Model:
+    try:
+        return model.model_validate(values)
+    except ValidationError as err:
+        fields = []
+        for issue in err.errors(include_input=False, include_url=False):
+            root, *nested = issue["loc"] or ("",)
+            path = str(root)
+            kind = issue["type"]
+            validator_error = issue.get("ctx", {}).get("error") if kind == "value_error" else None
+            message = _VALIDATION_MESSAGES.get(kind, _INVALID_VALUE)
+            if isinstance(validator_error, ValueError) and str(validator_error) in _PRODUCT_VALIDATOR_MESSAGES:
+                message = str(validator_error)
+            if root == "attributes":
+                cause = getattr(validator_error, "__cause__", None)
+                if isinstance(cause, InvalidRequest) and cause.path:
+                    path = cause.path
+                elif nested and isinstance(nested[0], str) and nested[0] != "[key]":
+                    path = f"attributes.{nested[0]}"
+            fields.append((path, message))
+        raise _invalid_product(fields) from err
+
+
+def _product_write_error(err: CatalogError) -> GraphQLError:
+    if isinstance(err, InvalidRequest):
+        return _invalid_product([(err.path or "attributes", str(err))])
+    if isinstance(err, UnknownCategory):
+        return _invalid_product([("category", "Catégorie sans schéma.")])
+    if isinstance(err, ProductRejected):
+        return _invalid_product((path, "Le produit ne respecte pas le schéma de sa catégorie.") for path in err.paths)
+    return graphql_error(err)
 
 
 @strawberry.type
@@ -251,7 +341,7 @@ class Mutation:
         context = info.context
         try:
             require_catalog_writer(context.role, context.user_id)
-            body = ProductIn.model_validate({
+            body = _validate_input(ProductIn, {
                 "title": input.title, "category": input.category, "description": input.description,
                 "price_gbp": input.price_gbp, "initial_stock": input.initial_stock, "attributes": input.attributes,
             })
@@ -260,10 +350,8 @@ class Mutation:
                 categories=get_categories(context.catalog_request), now=datetime.now(UTC),
                 low_stock_threshold=context.low_stock_threshold,
             )
-        except ValidationError as err:
-            raise GraphQLError("Produit invalide.", extensions={"code": "BAD_USER_INPUT"}) from err
         except CatalogError as err:
-            raise graphql_error(err) from err
+            raise _product_write_error(err) from err
         return ProductType.of(view.product, known_view=view)
 
     @strawberry.mutation
@@ -273,7 +361,7 @@ class Mutation:
         context = info.context
         try:
             require_catalog_writer(context.role, context.user_id)
-            body = ProductPatchIn.model_validate({
+            body = _validate_input(ProductPatchIn, {
                 key: value for key, value in vars(input).items() if value is not strawberry.UNSET
             })
             view = await update_product(
@@ -281,10 +369,8 @@ class Mutation:
                 categories=get_categories(context.catalog_request), now=datetime.now(UTC),
                 low_stock_threshold=context.low_stock_threshold,
             )
-        except ValidationError as err:
-            raise GraphQLError("Produit invalide.", extensions={"code": "BAD_USER_INPUT"}) from err
         except CatalogError as err:
-            raise graphql_error(err) from err
+            raise _product_write_error(err) from err
         return ProductType.of(view.product, known_view=view)
 
     @strawberry.mutation

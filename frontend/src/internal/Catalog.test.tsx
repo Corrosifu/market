@@ -9,7 +9,14 @@ const product: Product = {
   price: { amount: "12.50", currency: "GBP" }, status: "active", in_stock: true, availability: "available",
 };
 
-async function openCatalog(role: string, respond?: (path: string, init: RequestInit) => Response | undefined) {
+const graphqlPath = "/v1/catalog/graphql";
+
+function operation(init: RequestInit) {
+  expect(init.method).toBe("POST");
+  return JSON.parse(String(init.body)) as { query: string; variables: unknown };
+}
+
+async function openCatalog(role: string, respond?: (path: string, init: RequestInit) => Response | Promise<Response> | undefined) {
   const view = await openInternal(role, (path, init) => {
     const response = respond?.(path, init);
     if (response) return response;
@@ -51,6 +58,7 @@ afterEach(() => {
   cleanup();
   Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
   Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+  Reflect.deleteProperty(navigator, "clipboard");
 });
 
 const lightingSchema = {
@@ -62,14 +70,17 @@ function changeField(dialog: HTMLElement, label: string | RegExp, value: string)
   fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
 }
 
-it("crée un produit avec le prix exact et les attributs typés du nouveau schéma", async () => {
-  const { fetch } = await openCatalog("seller", (path, init) => {
+it("crée un produit en GraphQL avec le prix exact et les attributs typés du nouveau schéma", async () => {
+  const { fetch, token } = await openCatalog("seller", (path, init) => {
     if (path.endsWith("/lighting/schema")) return Response.json(lightingSchema);
     if (path.endsWith("/storage/schema")) return Response.json({
       category: "storage",
       attributes: { volume: { type: ["int", "long"], minimum: 1, maximum: 10, required: true } },
     });
-    if (path === "/v1/catalog/products" && init.method === "POST") return Response.json(product, { status: 201 });
+    if (path === graphqlPath && operation(init).query.includes("createProduct")) {
+      return Response.json({ data: { createProduct: { id: product.id } } });
+    }
+    if (path === graphqlPath) return Response.json({ data: { product } });
   });
   const button = await screen.findByRole("button", { name: "Nouveau produit" });
   expect(fetch.mock.calls.some(([path]) => path.includes("include_archived=true"))).toBe(true);
@@ -91,25 +102,33 @@ it("crée un produit avec le prix exact et les attributs typés du nouveau sché
   changeField(dialog, "volume", "4");
   fireEvent.click(submit);
   expect(await screen.findByText("Produit créé.")).toBeVisible();
-  expect(fetch).toHaveBeenCalledWith("/v1/catalog/products", expect.objectContaining({
-    method: "POST",
-    body: JSON.stringify({ title: "Boîte pliable", category: "storage", price_gbp: "15.20", initial_stock: 0, attributes: { volume: 4 } }),
-  }));
+  const [, init] = fetch.mock.calls.find(([path]) => path === graphqlPath)!;
+  const { query, variables } = operation(init);
+  expect(query).toMatch(/mutation\s*\(\$input: ProductInput!\).*createProduct\(input: \$input\)/s);
+  expect(query).not.toContain("Boîte pliable");
+  expect(variables).toEqual({ input: {
+    title: "Boîte pliable", category: "storage", priceGbp: "15.20", initialStock: 0, attributes: { volume: 4 },
+  } });
+  expect(new Headers(init.headers).get("Authorization")).toBe(`Bearer ${token}`);
 });
 
-it("laisse le serveur trancher un motif incompatible et rattache les deux erreurs 422 aux champs", async () => {
+it("rattache les erreurs GraphQL aux champs puis modifie le prix avec des variables", async () => {
   const write = vi.fn()
-    .mockReturnValueOnce(Response.json({ detail: [
-      { loc: ["body", "price_gbp"], msg: "Prix refusé" },
-      { loc: ["body", "attributes", "material"], msg: "Matériau refusé" },
-    ] }, { status: 422 }))
-    .mockReturnValueOnce(Response.json(product));
+    .mockReturnValueOnce(Response.json({ data: null, errors: [{
+      message: "Produit invalide.",
+      extensions: { code: "BAD_USER_INPUT", fields: [
+        { path: "price_gbp", message: "Prix refusé" },
+        { path: "attributes.material", message: "Matériau refusé" },
+      ] },
+    }] }))
+    .mockReturnValueOnce(Response.json({ data: { updateProduct: { id: product.id } } }));
   const { fetch } = await openCatalog("catalog_manager", (path, init) => {
     if (path.endsWith("/lighting/schema")) return Response.json({
       category: "lighting",
       attributes: { material: { type: "string", required: true, pattern: "(?i)^métal$" } },
     });
-    if (path === "/v1/catalog/products/product-1" && init.method === "PATCH") return write();
+    if (path === graphqlPath && operation(init).query.includes("updateProduct")) return write();
+    if (path === graphqlPath) return Response.json({ data: { product } });
   });
   fireEvent.click(await screen.findByRole("button", { name: "Modifier Lampe de bureau" }));
   const dialog = screen.getByRole("dialog", { name: "Modifier le produit" });
@@ -128,9 +147,25 @@ it("laisse le serveur trancher un motif incompatible et rattache les deux erreur
   changeField(dialog, /Prix/, "25.40");
   fireEvent.click(submit);
   expect(await screen.findByText("Produit modifié.")).toBeVisible();
-  expect(fetch).toHaveBeenCalledWith("/v1/catalog/products/product-1", expect.objectContaining({
-    method: "PATCH", body: JSON.stringify({ price_gbp: "25.40" }),
-  }));
+  const writes = fetch.mock.calls.filter(([path, init]) => path === graphqlPath
+    && operation(init).query.includes("updateProduct"));
+  expect(writes).toHaveLength(2);
+  const { query, variables } = operation(writes[1][1]);
+  expect(query).toMatch(/mutation\s*\(\$id: ID!, \$input: ProductPatchInput!\).*updateProduct\(id: \$id, input: \$input\)/s);
+  expect(query).not.toContain(product.id);
+  expect(variables).toEqual({ id: product.id, input: { priceGbp: "25.40" } });
+});
+
+it.each([
+  ["FORBIDDEN", "rôle insuffisant pour cette opération du catalogue", "403 · rôle insuffisant pour cette opération du catalogue"],
+  ["UNAUTHENTICATED", "identité absente", "identité absente"],
+  ["SERVICE_UNAVAILABLE", "inventaire indisponible", "inventaire indisponible"],
+])("affiche le message associé à %s", async (code, message, expected) => {
+  await openCatalog("catalog_manager", (path) => {
+    if (path === graphqlPath) return Response.json({ data: null, errors: [{ message, extensions: { code } }] });
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Archiver Lampe de bureau" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(expected);
 });
 
 it("refuse un nom court, un prix nul, un stock négatif et un attribut obligatoire vide sans requête", async () => {
@@ -167,9 +202,10 @@ it("confirme la suppression au clavier et restaure le focus après refus ou actu
   let deleted = false;
   const { fetch } = await openCatalog("admin", (path, init) => {
     if (deleted && path.startsWith("/v1/catalog/products?")) return Response.json({ items: [] });
-    if (path === "/v1/catalog/products/product-1" && init.method === "DELETE") {
-      if (!deleted) return Response.json({ detail: refusal }, { status: 409 });
-      return new Response(null, { status: 204 });
+    if (path === graphqlPath) {
+      expect(operation(init)).toEqual({ query: expect.stringContaining("deleteProduct(id: $id)"), variables: { id: product.id } });
+      if (!deleted) return Response.json({ data: null, errors: [{ message: refusal, extensions: { code: "CONFLICT" } }] });
+      return Response.json({ data: { deleteProduct: true } });
     }
   });
   const trigger = await screen.findByRole("button", { name: "Supprimer Lampe de bureau" });
@@ -179,7 +215,7 @@ it("confirme la suppression au clavier et restaure le focus après refus ou actu
   const cancel = within(dialog).getByRole("button", { name: "Annuler" });
   const confirm = within(dialog).getByRole("button", { name: "Supprimer" });
   expect(cancel).toHaveFocus();
-  expect(fetch.mock.calls.some(([, init]) => init.method === "DELETE")).toBe(false);
+  expect(fetch.mock.calls.some(([path]) => path === graphqlPath)).toBe(false);
   fireEvent.keyDown(cancel, { key: "Tab", shiftKey: true });
   expect(confirm).toHaveFocus();
   fireEvent.keyDown(confirm, { key: "Tab" });
@@ -202,10 +238,13 @@ it("archive, filtre les inactifs et réactive le même produit", async () => {
   let status: Product["status"] = "active";
   const { fetch } = await openCatalog("catalog_manager", (path, init) => {
     if (path.startsWith("/v1/catalog/products?")) return Response.json({ items: [{ ...product, status }] });
-    if (path.endsWith("/archive") || path.endsWith("/restore")) {
-      expect(init.method).toBe("POST");
-      status = path.endsWith("/archive") ? "inactive" : "active";
-      return Response.json({ id: product.id, status });
+    if (path === graphqlPath) {
+      const { query, variables } = operation(init);
+      const mutation = status === "active" ? "archiveProduct" : "restoreProduct";
+      expect(query).toContain(`${mutation}(id: $id)`);
+      expect(variables).toEqual({ id: product.id });
+      status = status === "active" ? "inactive" : "active";
+      return Response.json({ data: { [mutation]: { id: product.id, status } } });
     }
   });
   fireEvent.click(await screen.findByRole("button", { name: "Archiver Lampe de bureau" }));
@@ -214,5 +253,76 @@ it("archive, filtre les inactifs et réactive le même produit", async () => {
   expect(restore).toBeVisible();
   fireEvent.click(restore);
   expect(await screen.findByText("Aucun produit ne correspond aux filtres.")).toBeVisible();
-  expect(fetch).toHaveBeenCalledWith("/v1/catalog/products/product-1/restore", expect.objectContaining({ method: "POST" }));
+  expect(fetch.mock.calls.filter(([path]) => path === graphqlPath)).toHaveLength(2);
+});
+
+it("relit le produit après chaque modification et copie la requête exécutée avec ses variables", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  let resolveFirst!: (result: Response) => void;
+  const firstRead = new Promise<Response>((resolve) => { resolveFirst = resolve; });
+  const read = vi.fn().mockReturnValueOnce(firstRead)
+    .mockReturnValueOnce(Response.json({ data: { product: { id: product.id, title: "Deuxième relecture" } } }));
+  const { fetch, token } = await openCatalog("catalog_manager", (path, init) => {
+    if (path.endsWith("/lighting/schema")) return Response.json(lightingSchema);
+    if (path === graphqlPath) {
+      if (operation(init).query.includes("updateProduct")) return Response.json({ data: { updateProduct: { id: product.id } } });
+      return read();
+    }
+  });
+  async function edit(price: string) {
+    fireEvent.click(await screen.findByRole("button", { name: "Modifier Lampe de bureau" }));
+    const dialog = screen.getByRole("dialog", { name: "Modifier le produit" });
+    await within(dialog).findByLabelText("material");
+    changeField(dialog, /Prix/, price);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+    return within(await screen.findByRole("region", { name: "Retrouver en GraphQL" }));
+  }
+
+  const first = await edit("25.40");
+  expect(first.getByText("Chargement de la réponse GraphQL…")).toBeVisible();
+  const [, init] = fetch.mock.calls.filter(([path]) => path === graphqlPath)[1];
+  const payload = operation(init);
+  expect(payload.query).toMatch(/query\s*\(\$id: ID!\).*product\(id: \$id\)/s);
+  expect(payload.variables).toEqual({ id: product.id });
+  expect(new Headers(init.headers).get("Authorization")).toBe(`Bearer ${token}`);
+  expect(first.getByText(/query \(\$id: ID!\)/)).toBeVisible();
+  expect(first.getByText(JSON.stringify(payload.variables, null, 2), { normalizer: (value) => value })).toBeVisible();
+  fireEvent.click(first.getByRole("button", { name: "Copier" }));
+  expect(await first.findByText("Requête et variables copiées.")).toBeVisible();
+  expect(JSON.parse(writeText.mock.calls[0][0])).toEqual(payload);
+  resolveFirst(Response.json({ data: { product: { id: product.id, title: "Première relecture" } } }));
+  expect(await first.findByText(/Première relecture/)).toBeVisible();
+
+  await edit("26");
+  const second = within(await screen.findByRole("region", { name: "Retrouver en GraphQL" }));
+  expect(await second.findByText(/Deuxième relecture/)).toBeVisible();
+  expect(second.queryByText(/Première relecture/)).toBeNull();
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
+it("affiche l’échec de la relecture après création en gardant la requête copiable", async () => {
+  await openCatalog("catalog_manager", (path, init) => {
+    if (path.endsWith("/lighting/schema")) return Response.json(lightingSchema);
+    if (path === graphqlPath && operation(init).query.includes("createProduct")) {
+      return Response.json({ data: { createProduct: { id: "nouveau-produit" } } });
+    }
+    if (path === graphqlPath) {
+      expect(operation(init).variables).toEqual({ id: "nouveau-produit" });
+      return Response.json({ data: null, errors: [{ message: "Erreur interne." }] });
+    }
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Nouveau produit" }));
+  const dialog = screen.getByRole("dialog", { name: "Nouveau produit" });
+  changeField(dialog, "Nom", "Lampe pour la démo");
+  changeField(dialog, "Catégorie", "lighting");
+  await within(dialog).findByLabelText("material");
+  changeField(dialog, "material", "0");
+  changeField(dialog, /Prix/, "15");
+  changeField(dialog, "Stock initial", "5");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Créer le produit" }));
+  const panel = within(await screen.findByRole("region", { name: "Retrouver en GraphQL" }));
+  expect(await panel.findByRole("alert")).toHaveTextContent("La relecture GraphQL a échoué.");
+  expect(panel.getByRole("button", { name: "Copier" })).toBeEnabled();
+  expect(screen.getByText("Produit créé.")).toBeVisible();
 });

@@ -8,14 +8,14 @@ RUN { cat postgres-jdbc.sha256; grep -E ' (org/apache/hadoop/hadoop-aws|com/amaz
     && mkdir /jars \
     && while read -r checksum artifact; do \
          mkdir -p "$(dirname "$artifact")" && \
-         curl -fsSL --proto '=https' --tlsv1.2 --retry 3 \
+         curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --connect-timeout 30 --max-time 900 \
            "https://repo.maven.apache.org/maven2/$artifact" -o "$artifact" || exit 1; \
        done < jars.sha256 \
     && sha256sum --check --strict jars.sha256 \
     && find org com -name '*.jar' -exec cp -t /jars {} +
 
 # Le Hadoop 3.1.0 de l'image amont ne correspond pas aux jars S3A du projet.
-RUN curl -fsSL --proto '=https' --tlsv1.2 --retry 3 \
+RUN curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --connect-timeout 30 --max-time 900 \
       https://archive.apache.org/dist/hadoop/common/hadoop-3.3.4/hadoop-3.3.4.tar.gz \
       -o hadoop.tar.gz \
     && echo 'ca5e12625679ca95b8fd7bb7babc2a8dcb2605979b901df9ad137178718821097b67555115fafc6dbf6bb32b61864ccb6786dbc555e589694a22bf69147780b4  hadoop.tar.gz' | sha512sum --check --strict \

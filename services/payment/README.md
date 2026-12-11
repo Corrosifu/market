@@ -32,7 +32,7 @@ Dans la pile, le service est démarré par `make up` (profil `core`) ; pour un e
 lancer l'image sur le réseau compose du projet avec la valeur de `PAYMENT_DB_PASSWORD`
 de votre `.env`, et publier au plus `127.0.0.1:18082:8000`.
 
-L'image Python 3.12.10 démarre sous UID 10001, applique
+L'image Python 3.12.16 démarre sous UID 10001, applique
 `alembic -c services/payment/alembic.ini upgrade head`, puis lance Uvicorn sur 8000.
 `GET /healthz` contrôle la vivacité ; `/readyz` contrôle l'accès à `payment.payments`.
 

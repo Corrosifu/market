@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { HttpError } from "../api/client";
 import { formatAmount, formatDate } from "../api/format";
-import { getOrder, getOrders, getShipments, type Order, type Shipment } from "../api/orders";
+import { getOrder, getOrders, getShipment, getShipments, type Order, type Shipment } from "../api/orders";
 import { useResource } from "../app/resource";
+import { DeliveryPromise } from "../components/DeliveryPromise";
 import { Empty, Failure, Loading } from "../components/Feedback";
 
 const PAGE_SIZE = 20;
+const LIVE_INTERVAL_MS = 5000;
+const FINAL_STATUSES: Shipment["status"][] = ["DELIVERED", "RETURNED"];
 const orderLabels: Record<Order["status"], string> = {
   PENDING: "En attente", CONFIRMED: "Confirmée", CANCELLED: "Annulée",
 };
@@ -66,6 +69,22 @@ export function OrderPage({ id, token, back, onExpired }: ProtectedRead & { id: 
   const key = JSON.stringify([token, id]);
   const order = useProtectedResource(key, (signal) => getOrder(id, token, signal), onExpired);
   const shipments = useProtectedResource(key, (signal) => getShipments(id, token, signal), onExpired);
+  const shipmentData = "data" in shipments.state ? shipments.state.data : undefined;
+  const orderData = "data" in order.state ? order.state.data : undefined;
+  const finished = orderData?.status === "CANCELLED"
+    || (shipmentData !== undefined && shipmentData.length > 0 && shipmentData.every(({ status }) => FINAL_STATUSES.includes(status)));
+  const live = orderData !== undefined && !finished;
+  const updatedAt = useUpdatedAt(shipmentData ?? orderData);
+
+  useEffect(() => {
+    if (!live) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      order.refresh();
+      shipments.refresh();
+    }, LIVE_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [live]);
 
   return <div className="stack">
     <a className="text-link" href={back}>{back === "#/commandes" ? "Retour à mes commandes" : "Retour au catalogue"}</a>
@@ -73,18 +92,26 @@ export function OrderPage({ id, token, back, onExpired }: ProtectedRead & { id: 
       <h1>Suivi de commande</h1>
       <button className="button" type="button" onClick={() => { order.refresh(); shipments.refresh(); }}>Actualiser</button>
     </div>
+    {live && <LiveIndicator updatedAt={updatedAt} />}
+    {orderData && finished && <p className="muted">Suivi terminé : plus d’actualisation automatique.</p>}
     {order.state.kind === "loading" && <Loading label="Chargement de la commande" />}
     {order.state.kind === "error" && <Failure error={order.state.error} retry={order.refresh} />}
     {order.state.kind === "stale" && <Failure error={order.state.error} retry={order.refresh} stale />}
     {"data" in order.state && <div className="split">
-      <OrderSummary order={order.state.data} />
+      <div className="stack">
+        <OrderSummary order={order.state.data} />
+        <DeliveryPromise promise={order.state.data.delivery_promise} />
+      </div>
       <section className="panel stack" aria-labelledby="tracking-title">
         <h2 id="tracking-title">Expéditions</h2>
         {shipments.state.kind === "loading" && <Loading label="Chargement du suivi" />}
         {shipments.state.kind === "error" && <Failure error={shipments.state.error} retry={shipments.refresh} />}
         {shipments.state.kind === "stale" && <Failure error={shipments.state.error} retry={shipments.refresh} stale />}
-        {"data" in shipments.state && (shipments.state.data.length ? <ul className="plain-list shipment-list">
-          {shipments.state.data.map((shipment) => <li key={shipment.id}><Timeline shipment={shipment} /></li>)}
+        {shipmentData && (shipmentData.length ? <ul className="plain-list shipment-list">
+          {shipmentData.map((shipment, index) => <li key={shipment.id}>
+            <Timeline shipment={shipment} index={index + 1} total={shipmentData.length}
+              token={token} onExpired={onExpired} />
+          </li>)}
         </ul> : <Empty>Aucune expédition pour cette commande.</Empty>)}
       </section>
     </div>}
@@ -130,13 +157,50 @@ const progress: Record<Shipment["status"], number | null> = {
 };
 const steps = ["Préparation", "Acheminement", "Livraison", "Livrée"];
 
-function Timeline({ shipment }: { shipment: Shipment }) {
+function useUpdatedAt(data: unknown) {
+  const [at, setAt] = useState<number>();
+  useEffect(() => { if (data !== undefined) setAt(Date.now()); }, [data]);
+  return at;
+}
+
+function LiveIndicator({ updatedAt }: { updatedAt?: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const age = updatedAt === undefined ? undefined : Math.max(0, Math.round((now - updatedAt) / 1000));
+  return <p className="muted live-indicator">
+    <span className="badge ok">En direct</span>{" "}
+    {age === undefined ? "En attente de la première mesure" : `Donnée de ${age} s`}
+  </p>;
+}
+
+function ShipmentHistory({ id, token, onExpired }: ProtectedRead & { id: string }) {
+  const history = useProtectedResource(JSON.stringify([token, id]), (signal) => getShipment(id, token, signal), onExpired);
+  if (history.state.kind === "loading") return <Loading label="Chargement de l’historique" />;
+  if (history.state.kind === "error") return <Failure error={history.state.error} retry={history.refresh} />;
+  if (!("data" in history.state)) return null;
+  const events = history.state.data.history;
+  return events.length ? <ol className="plain-list shipment-history">
+    {events.map(({ status, occurred_at }, index) => <li key={`${status}-${occurred_at}-${index}`}>
+      <time className="muted" dateTime={occurred_at}>{formatDate(occurred_at)}</time>{" "}
+      <span>{shipmentLabels[status]}</span>
+    </li>)}
+  </ol> : <Empty>Aucun événement enregistré.</Empty>;
+}
+
+function Timeline({ shipment, index, total, token, onExpired }: ProtectedRead & {
+  shipment: Shipment; index: number; total: number;
+}) {
+  const [open, setOpen] = useState(false);
   const current = progress[shipment.status];
   const tone = shipment.status === "DELIVERED" ? "ok"
     : shipment.status === "FAILED_ATTEMPT" || shipment.status === "RETURNED" ? "critical" : "neutral";
 
   return <section className="stack compact">
-    <h3>Expédition {shipment.id}</h3>
+    <h3>Colis {index} sur {total}</h3>
+    <p className="muted">Vendeur {shipment.seller_id} · expédition {shipment.id}</p>
     <div className="row"><span className={`badge ${tone}`}>{shipmentLabels[shipment.status]}</span></div>
     {shipment.hub_id && <p className="muted">Hub {shipment.hub_id}</p>}
     {current !== null && <ol className="timeline" aria-label="Étapes de livraison">
@@ -146,5 +210,9 @@ function Timeline({ shipment }: { shipment: Shipment }) {
         <span className="visually-hidden">{index < current ? " (terminée)" : index > current ? " (à venir)" : ""}</span>
       </li>)}
     </ol>}
+    <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>Historique du colis</summary>
+      {open && <ShipmentHistory id={shipment.id} token={token} onExpired={onExpired} />}
+    </details>
   </section>;
 }

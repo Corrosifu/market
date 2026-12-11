@@ -364,3 +364,38 @@ async def test_summary_binds_configured_windows_and_returns_sales_window(monkeyp
     }
     assert {key: params[key] for key in expected} == expected
     assert set(expected) <= set(statement.compile().params)
+
+
+@pytest.mark.anyio
+async def test_saga_checkpoint_counts_a_compensation_once_after_repository_restart():
+    from dataclasses import replace
+    from datetime import UTC, datetime
+
+    from market_common.telemetry import get_metrics_registry
+    from market_order.domain.models import Reason, Saga, Step
+
+    database = Database()
+    database.db.create_function("clock_timestamp", 0, lambda: "2026-05-01T00:00:00Z")
+    database.db.executescript("""
+        CREATE TABLE orders.saga_instances (order_id TEXT PRIMARY KEY, owner TEXT, step TEXT,
+            reason TEXT, response_code INTEGER, updated_at TEXT);
+        INSERT INTO orders.saga_instances (order_id, owner, step) VALUES ('ORD_SOURCE', 'owner', 'PAYING');
+    """)
+    saga = Saga("ORD_SOURCE", datetime(2026, 1, 1, tzinfo=UTC), "customer-source",
+                (Line("sku", 2),), Decimal("20.00"), "owner", step=Step.PAYING)
+    registry = get_metrics_registry(create_app())
+    await PostgresOrders(database, metrics_registry=registry).checkpoint(saga, Step.RELEASING, Reason.STOCK_UNAVAILABLE)
+
+    assert registry.get_sample_value("market_saga_orders_total", {"state": "RELEASING"}) == 1
+    assert registry.get_sample_value("market_saga_compensations_total", {"reason": "stock_unavailable"}) == 1
+
+    restarted_registry = get_metrics_registry(create_app())
+    replayed = replace(saga)
+    await PostgresOrders(database, metrics_registry=restarted_registry).checkpoint(
+        replayed, Step.RELEASING, Reason.STOCK_UNAVAILABLE
+    )
+
+    assert restarted_registry.get_sample_value("market_saga_orders_total", {"state": "RELEASING"}) is None
+    assert restarted_registry.get_sample_value(
+        "market_saga_compensations_total", {"reason": "stock_unavailable"}
+    ) is None

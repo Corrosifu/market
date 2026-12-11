@@ -37,6 +37,8 @@ Les scripts de migration utilisent une instruction par appel Alembic.
   fourni en paramètre. L'âge en minutes entières est calculé depuis le dernier
   événement, ou depuis la création en l'absence d'événement. Les expéditions
   livrées et retournées sont exclues.
+  La liste est plafonnée aux 100 retards les plus anciens : le compteur du tableau de
+  bord plafonne donc aussi à 100 (limite assumée, sans indicateur de troncature).
 - `GET /v1/shipments/by-orders?order_ids=a,b` renvoie un état par commande ayant
   des expéditions, pour 50 identifiants au plus. Un échec prime sur les autres
   états, puis viennent la livraison complète et la présence d'un trajet en cours.

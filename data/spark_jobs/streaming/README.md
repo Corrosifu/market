@@ -4,7 +4,7 @@ Le job Spark lit `shipments.events` depuis Kafka. Il ajoute les entrées et sous
 
 ## Exécution et configuration
 
-`make up` active les profils `core` et `stream`. Le job attend PostgreSQL, Kafka et Delivery. Il crée les deux topics s'ils manquent, avec une partition et une réplique. L'image utilise Python 3.12.10, PySpark 3.5.5 et Temurin 17.0.14. Elle embarque les JAR Kafka vérifiés à la construction. Spark s'exécute localement avec deux threads, quatre partitions de shuffle et une interface web désactivée.
+`make up` active les profils `core` et `stream`. Le job attend PostgreSQL, Kafka et Delivery. Il crée les deux topics s'ils manquent, avec une partition et une réplique. L'image utilise Python 3.12.10, PySpark 3.5.8 et Temurin 17.0.14. Elle embarque les JAR Kafka vérifiés à la construction. Spark s'exécute localement avec deux threads, quatre partitions de shuffle et une interface web désactivée.
 
 | Variable | Défaut Compose | Rôle |
 | --- | --- | --- |
@@ -38,6 +38,6 @@ Si le volume Kafka est remis à zéro seul, Spark redémarre en boucle en essaya
 
 Chaque lot non vide écrit dans `realtime.stream_progress` et dans le journal JSON. Les mesures couvrent les lignes reçues, les débits d'entrée et de traitement, la durée du déclenchement, le nombre de messages Kafka encore à lire et les lignes mal formées écartées avant tout calcul. Le pouls est actualisé aussi pendant l'attente de nouvelles données.
 
-Pendant l'arrêt de Spark, le job ne produit plus de mesures. La mesure du retard à l'arrêt côté Kafka, Prometheus, Grafana et la démonstration de panne sont prévues avec l'observabilité. L'écriture Delta sur MinIO relève du pipeline de données.
+Le pilote expose ses métriques Prometheus sur `http://spark-streaming:9108/metrics` dans le réseau Docker. Après le premier lot non vide, il publie les offsets Kafka de fin de lot par topic et partition, y compris lors des lots vides suivants. Pendant un arrêt de Spark, le retard reste calculable à partir du dernier offset traité collecté par Prometheus et de l'offset courant de Kafka. L'écriture Delta sur MinIO relève du pipeline de données.
 
 Le cas secondaire du retard d'expédition et l'affectation ultérieure des expéditions restées sans hub sont reportés.

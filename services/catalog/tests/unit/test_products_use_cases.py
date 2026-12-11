@@ -204,7 +204,10 @@ def test_demo_product_uses_its_selected_offer_for_sku_price_and_batched_stock(
     assert response.status_code == 200
     item = response.json()["items"][1]
     expected = {"sku": "OFFER_SYN_1", "price": {"amount": "12.50", "currency": "GBP"}, "availability": "low"}
-    assert {key: item[key] for key in expected} == expected
+    assert {key: item[key] for key in expected} == expected | {
+        "price": {"amount": "12.50", "currency": "GBP", "list_amount": None, "discount_percent": None,
+                  "promotion_ends_at": None},
+    }
     stock.assert_awaited_once_with(["normal", "OFFER_SYN_1"])
     stock.reset_mock()
 
@@ -220,8 +223,10 @@ def test_batch_prices_resolve_the_requested_gbp_offer_id(demo_catalog: tuple[Tes
                           headers={"X-User-Role": "service_account", "X-User-Id": "order"})
     assert response.status_code == 200
     assert response.json() == {"items": [
-        {"sku": "OFFER_SYN_2", "title": "Roman", "amount": "9.00", "currency": "GBP"},
-        {"sku": "OFFER_SYN_1", "title": "Roman", "amount": "12.50", "currency": "GBP"},
+        {"sku": "OFFER_SYN_2", "title": "Roman", "amount": "9.00", "currency": "GBP",
+         "list_amount": None, "discount_percent": None, "promotion_ends_at": None},
+        {"sku": "OFFER_SYN_1", "title": "Roman", "amount": "12.50", "currency": "GBP",
+         "list_amount": None, "discount_percent": None, "promotion_ends_at": None},
     ]}
 
 

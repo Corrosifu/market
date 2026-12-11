@@ -1,0 +1,83 @@
+enum Availability {
+  available
+  low
+  out_of_stock
+}
+
+"""Date with time (isoformat)"""
+scalar DateTime
+
+"""
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf).
+"""
+scalar JSON @specifiedBy(url: "https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf")
+
+type Mutation {
+  createProduct(input: ProductInput!): Product!
+  updateProduct(id: ID!, input: ProductPatchInput!): Product!
+  archiveProduct(id: ID!): ProductState!
+  restoreProduct(id: ID!): ProductState!
+  deleteProduct(id: ID!): Boolean!
+}
+
+type Price {
+  amount: String!
+  currency: String!
+  listAmount: String
+  discountPercent: Int
+  promotionEndsAt: DateTime
+}
+
+type Product {
+  id: ID!
+  title: String!
+  category: String!
+  description: String
+  sellerId: ID!
+  attributes: JSON!
+  status: String!
+  images: [ProductImage!]!
+  sku: String
+  seller: Seller
+  price: Price
+  inStock: Boolean
+  availability: Availability
+}
+
+type ProductImage {
+  url: String!
+  width: Int!
+  height: Int!
+}
+
+input ProductInput {
+  title: String!
+  category: String!
+  priceGbp: String!
+  initialStock: Int!
+  description: String = null
+  attributes: JSON! = {  }
+}
+
+input ProductPatchInput {
+  title: String
+  category: String
+  description: String
+  priceGbp: String
+  attributes: JSON
+}
+
+type ProductState {
+  id: ID!
+  status: String!
+}
+
+type Query {
+  products(category: String = null, first: Int! = 20, includeArchived: Boolean! = false): [Product!]!
+  product(id: ID!): Product
+}
+
+type Seller {
+  id: ID!
+  name: String!
+}

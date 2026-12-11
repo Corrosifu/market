@@ -37,8 +37,9 @@ function HubOccupancy({ live, receivedAt, saturationThreshold, staleAfterSeconds
       {live.occupancy_percent >= saturationThreshold && <span className="badge critical">Saturé</span>}
       {staleAge !== undefined && <span className="badge warn">Mesure ancienne</span>}
     </div>
-    <span className="internal-bar" aria-hidden="true">
+    <span className="internal-bar" aria-hidden="true" data-saturated={live.occupancy_percent >= saturationThreshold}>
       <span style={{ inlineSize: `${Math.min(100, Math.max(0, live.occupancy_percent))}%` }} />
+      <i className="internal-bar-threshold" style={{ insetInlineStart: `${Math.min(100, Math.max(0, saturationThreshold))}%` }} />
     </span>
     <span className="muted">Fin de fenêtre · <time dateTime={live.window_end}>{formatDate(live.window_end)}</time></span>
     <span className="muted">Âge · {staleAge ?? Math.floor(live.age_seconds)} s</span>

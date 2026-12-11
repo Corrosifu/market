@@ -1,6 +1,6 @@
 {
-  "url": "https://github.com/Corrosifu/market/releases/download/dataset-v3/Market_English_v3.zip",
-  "sha256": "f7c08623b9987bcf8f017daf6d3b0a25bc5131dbc9db6c655854724afef205fc",
+  "url": "https://github.com/Corrosifu/market/releases/download/dataset-v3.1/Market_English_v3.1.zip",
+  "sha256": "2d49c280ead8d97d73b9fe81501f86b7c5b65d316513476a3712b01854d1a2a7",
   "images": {"url": "", "sha256": ""},
   "profiles": {
     "ci": {"orders": 300, "order_items": 1669, "sellers": 30, "products": 887, "offers": 1341,

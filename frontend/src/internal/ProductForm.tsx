@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { getCategorySchema, type Product } from "../api/catalog";
-import { request } from "../api/client";
+import { createCatalogProduct, updateCatalogProduct, type ProductPatchInput } from "../api/catalog-graphql";
 import { DISPLAY_CURRENCY } from "../api/format";
+import { categoryLabel } from "../app/labels";
 import { useResource } from "../app/resource";
 import { Dialog } from "./Dialog";
 import { Field, quantity, quantityError } from "./Fields";
@@ -36,7 +37,7 @@ export function ProductForm({ token, product, categories, onClose, onSaved }: {
   product?: Product;
   categories: string[];
   onClose: () => void;
-  onSaved: (message: string) => void;
+  onSaved: (message: string, id: string) => void;
 }) {
   const [title, setTitle] = useState(product?.title ?? "");
   const [category, setCategory] = useState(product?.category ?? "");
@@ -72,12 +73,12 @@ export function ProductForm({ token, product, categories, onClose, onSaved }: {
 
     const name = title.trim();
     const amount = decimalPrice(price);
-    const initialStock = quantity(stock);
+    const initialStock = product ? 0 : quantity(stock);
     const next: FieldErrors = {};
     if (name.length < 3) next.title = "Saisissez au moins 3 caractères.";
     if (!category) next.category = "Choisissez une catégorie.";
     if (!amount) next.price_gbp = "Saisissez un prix positif avec au plus deux décimales.";
-    if (!product && initialStock === undefined) next.initial_stock = quantityError;
+    if (initialStock === undefined) next.initial_stock = quantityError;
     const attributes = { ...initialAttributes };
     for (const [field, rule] of Object.entries(rules ?? {})) {
       const result = readAttribute(rawValue(field, rule), rule);
@@ -87,31 +88,36 @@ export function ProductForm({ token, product, categories, onClose, onSaved }: {
     }
     setErrors(next);
     setMessage(undefined);
-    if (Object.keys(next).length || !amount) {
+    if (Object.keys(next).length || !amount || initialStock === undefined) {
       focusFirstError.current = true;
       return;
     }
 
     const categoryChanged = category !== product?.category;
-    const body = product ? {
+    const patch: ProductPatchInput = product ? {
       ...(name !== product.title ? { title: name } : {}),
       ...(categoryChanged ? { category } : {}),
-      ...(amount !== product.price?.amount ? { price_gbp: amount } : {}),
+      ...(amount !== product.price?.amount ? { priceGbp: amount } : {}),
       ...(categoryChanged || Object.keys(draft).length ? { attributes } : {}),
-    } : { title: name, category, price_gbp: amount, initial_stock: initialStock, attributes };
+    } : {};
 
-    if (product && !Object.keys(body).length) {
+    if (product && !Object.keys(patch).length) {
       onClose();
       return;
     }
     setSaving(true);
     try {
-      const path: `/v1/${string}` = product ? `/v1/catalog/products/${encodeURIComponent(product.id)}` : "/v1/catalog/products";
-      await request<Product>(path, { token, method: product ? "PATCH" : "POST", body: JSON.stringify(body) });
-      onSaved(product ? "Produit modifié." : "Produit créé.");
+      if (product) {
+        const id = await updateCatalogProduct(product.id, patch, token);
+        onSaved("Produit modifié.", id);
+      } else {
+        const id = await createCatalogProduct({ title: name, category, priceGbp: amount, initialStock, attributes }, token);
+        onSaved("Produit créé.", id);
+      }
     } catch (error) {
       const result = productErrors(error, ["title", "category", "price_gbp", ...(!product ? ["initial_stock"] : []),
         ...Object.keys(rules ?? {}).map(attributeField)]);
+      focusFirstError.current = Object.keys(result.errors).length > 0;
       setErrors(result.errors);
       setMessage(result.message);
     } finally {
@@ -138,7 +144,7 @@ export function ProductForm({ token, product, categories, onClose, onSaved }: {
               setMessage(undefined);
             }}>
               <option value="">Choisir…</option>
-              {names.map((name) => <option key={name}>{name}</option>)}
+              {names.map((name) => <option key={name} value={name}>{categoryLabel(name)}</option>)}
             </select>
           }</Field>
           <Field label={`Prix (${DISPLAY_CURRENCY})`} error={errors.price_gbp}>{(props) =>

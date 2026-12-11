@@ -1,3 +1,4 @@
+import logging
 from dataclasses import asdict
 from typing import Annotated, Any, cast
 
@@ -8,16 +9,22 @@ from market_inventory.domain.model import InvalidReservation, Line, ReservationC
 from pydantic import BaseModel, Field
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
+
+# Bornes communes avec le lot de prix du catalogue et les lignes de commande.
+MAX_SKU_LENGTH = 64
+MAX_SKU_BATCH_SIZE = 50
+MAX_SKUS_QUERY_LENGTH = MAX_SKU_BATCH_SIZE * (MAX_SKU_LENGTH + 1) - 1
 
 
 class ReservationLine(BaseModel):
-    sku: str = Field(min_length=1)
+    sku: str = Field(min_length=1, max_length=MAX_SKU_LENGTH)
     quantity: int = Field(strict=True, ge=1, le=2147483647)
 
 
 class ReservationRequest(BaseModel):
     order_id: str = Field(min_length=1)
-    lines: Annotated[list[ReservationLine], Field(min_length=1)]
+    lines: Annotated[list[ReservationLine], Field(min_length=1, max_length=MAX_SKU_BATCH_SIZE)]
 
 
 class ReservedReservationLine(ReservationLine):
@@ -42,6 +49,7 @@ class StockList(BaseModel):
 
 
 StockText = Annotated[str, Field(min_length=1, pattern=r"^[^\u0000]+$")]
+StockSku = Annotated[StockText, Field(max_length=MAX_SKU_LENGTH)]
 
 
 class StockUpdate(BaseModel):
@@ -128,11 +136,21 @@ async def list_stock(
     request: Request,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0, le=9223372036854775807)] = 0,
-    skus: Annotated[StockText | None, Query(description="SKU séparés par des virgules")] = None,
+    skus: Annotated[
+        Annotated[StockText, Field(max_length=MAX_SKUS_QUERY_LENGTH)] | None,
+        Query(description=(
+            f"Au plus {MAX_SKU_BATCH_SIZE} SKU séparés par des virgules, {MAX_SKU_LENGTH} caractères maximum par SKU"
+        )),
+    ] = None,
 ) -> dict[str, object]:
+    if skus is not None and skus.count(",") >= MAX_SKU_BATCH_SIZE:
+        raise HTTPException(422, f"{MAX_SKU_BATCH_SIZE} SKU au plus sont autorisés")
     sku_filter = None if skus is None else [value.strip() for value in skus.split(",")]
-    if sku_filter is not None and not all(sku_filter):
-        raise HTTPException(422, "SKU vides interdits")
+    if sku_filter is not None:
+        if not all(sku_filter):
+            raise HTTPException(422, "SKU vides interdits")
+        if any(len(sku) > MAX_SKU_LENGTH for sku in sku_filter):
+            raise HTTPException(422, f"Chaque SKU doit contenir au plus {MAX_SKU_LENGTH} caractères")
     items, total = await repository(request).list_stock(limit, offset, sku_filter)
     return {"items": [asdict(item) for item in items], "total": total}
 
@@ -141,7 +159,7 @@ async def list_stock(
     "/v1/inventory/{sku}", dependencies=[Depends(internal_reader)], response_model=StockResponse,
     responses={**ACCESS_ERRORS, 404: {"description": "Stock inconnu"}},
 )
-async def stock(sku: StockText, request: Request) -> dict[str, object]:
+async def stock(sku: StockSku, request: Request) -> dict[str, object]:
     result = await repository(request).stock(sku)
     if result is None:
         raise HTTPException(404, "Stock inconnu")
@@ -152,15 +170,21 @@ async def stock(sku: StockText, request: Request) -> dict[str, object]:
     "/v1/inventory/{sku}", dependencies=[Depends(stock_writer)], response_model=StockResponse,
     responses=ACCESS_ERRORS,
 )
-async def put_stock(sku: StockText, body: StockUpdate, request: Request) -> dict[str, object]:
-    return asdict(await repository(request).set_stock(sku, body.available, body.seller_id))
+async def put_stock(sku: StockSku, body: StockUpdate, request: Request) -> dict[str, object]:
+    result = await repository(request).set_stock(sku, body.available, body.seller_id)
+    logger.info("stock_updated", extra={"stock_update": {
+        "user_id": request.headers["x-user-id"],
+        "sku": result.sku,
+        "available_after": result.available,
+    }})
+    return asdict(result)
 
 
 @router.delete(
     "/v1/inventory/{sku}", dependencies=[Depends(stock_writer)], status_code=204,
     responses={**ACCESS_ERRORS, 404: {"description": "Stock inconnu"}, 409: {"description": "Stock déjà réservé"}},
 )
-async def delete_stock(sku: StockText, request: Request) -> Response:
+async def delete_stock(sku: StockSku, request: Request) -> Response:
     try:
         deleted = await repository(request).delete_stock(sku)
     except ReservationConflict as error:

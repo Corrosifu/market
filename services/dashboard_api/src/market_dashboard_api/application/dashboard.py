@@ -8,7 +8,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from market_common.roles import RIGHTS
 from market_dashboard_api.adapters.http import HttpSource, RequestHttp
 from market_dashboard_api.adapters.realtime import HubWindow, Realtime, seconds_since
-from market_dashboard_api.application.polling import PollingRead
+from market_dashboard_api.application.polling import PollingRead, Sample
 from market_dashboard_api.application.sources import (
     HubCapacity,
     Order,
@@ -86,6 +86,8 @@ class Dashboard:
         self._catalog = HttpSource("catalog", settings.catalog_url, transport)
         auth = HttpSource("auth", settings.auth_url, transport)
         self._services = [auth, self._catalog, self._order, inventory, self._delivery]
+        self._services_lock = asyncio.Lock()
+        self._services_sample: Sample[Services] | None = None
         period = settings.dashboard_poll_seconds
         self._summary = PollingRead("order summary", lambda: self._order.read("/v1/orders/summary", Summary),
                                     period, clock)
@@ -192,9 +194,15 @@ class Dashboard:
                               age_seconds=seconds_since(now, sample.recorded_at))
 
     async def services(self) -> Services:
-        health = await asyncio.gather(*(source.health() for source in self._services))
-        await self._progress.refresh()
-        return Services(items=health, stream=self.progress(datetime.now(UTC)))
+        async with self._services_lock:
+            sample = self._services_sample
+            if sample is not None and self._clock() - sample.read_at < self.settings.dashboard_services_cache_seconds:
+                return sample.value
+            health = await asyncio.gather(*(source.health() for source in self._services))
+            await self._progress.refresh()
+            status = Services(items=health, stream=self.progress(datetime.now(UTC)))
+            self._services_sample = Sample(status, self._clock())
+            return status
 
     def _stock_tension(self, stock: list[StockItem], summary: Summary | None) -> list[StockTension]:
         units = summary.units_per_hour_by_sku if summary is not None else {}

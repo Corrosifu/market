@@ -6,7 +6,8 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, R
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from market_common.roles import CUSTOMERS, INTERNAL_READERS, ORDER_CREATORS, SERVICE_ACCOUNTS
-from market_order.application.ports import Orders
+from market_order.application.best_sellers import best_sellers as rank_best_sellers
+from market_order.application.ports import Catalog, Orders
 from market_order.application.saga import OrderService
 from market_order.domain.models import BodyMismatch, CatalogUnavailable, Conflict, InvalidOrder, Line, OwnershipLost
 from pydantic import AfterValidator, AwareDatetime, BaseModel, Field
@@ -81,6 +82,20 @@ class OrderSummary(BaseModel):
     payment_failure_rate_percent: float | None
     units_per_hour_by_sku: dict[str, float]
     sales_window_hours: int = Field(ge=1)
+
+
+class BestSellerItem(BaseModel):
+    rank: int = Field(ge=1)
+    sku: str
+    units_sold: int
+    title: str | None
+
+
+class BestSellers(BaseModel):
+    window_days: int
+    generated_at: UtcDatetime
+    synthetic_data: bool
+    items: list[BestSellerItem]
 
 
 def identity(x_user_id: Annotated[str | None, Header()] = None) -> str:
@@ -202,6 +217,25 @@ def require_internal_reader(
 async def summary(request: Request) -> dict[str, object]:
     repository = cast(Orders, request.app.state.orders)
     return await repository.summary()
+
+
+@router.get(
+    "/best-sellers",
+    response_model=BestSellers,
+    description=(
+        "Route publique : aucune identité lue, aucune donnée personnelle. La fenêtre se termine à la dernière "
+        "commande confirmée. Les titres viennent du catalogue et valent null s'il est indisponible."
+    ),
+)
+async def best_sellers(
+    request: Request,
+    limit: Annotated[int, Query(ge=1, le=20)] = 10,
+    days: Annotated[int, Query(ge=1, le=365)] = 30,
+) -> dict[str, object]:
+    return await rank_best_sellers(
+        cast(Orders, request.app.state.orders), cast(Catalog, request.app.state.catalog), limit, days,
+        synthetic_data=cast(bool, request.app.state.data_is_synthetic),
+    )
 
 
 @router.get(

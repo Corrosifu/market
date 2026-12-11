@@ -1,8 +1,4 @@
-"""Journaux JSON, une ligne par événement, avec le `trace_id` de la requête en cours.
-
-Le `trace_id` vit dans un `contextvar` : chaque requête ou tâche asyncio a sa propre valeur.
-OpenTelemetry le remplira quand le traçage sera branché ; d'ici là, le service le pose lui-même.
-"""
+"""Journaux JSON, une ligne par événement, corrélés avec le span OpenTelemetry courant."""
 from __future__ import annotations
 
 import json
@@ -13,10 +9,16 @@ from contextlib import contextmanager
 from contextvars import ContextVar, Token
 from datetime import UTC, datetime
 
+from opentelemetry.trace import format_trace_id, get_current_span
+
 trace_id_var: ContextVar[str | None] = ContextVar("trace_id", default=None)
 
 
 def get_trace_id() -> str | None:
+    """Lit le span courant, avec le contexte manuel comme repli hors traçage."""
+    context = get_current_span().get_span_context()
+    if context.is_valid:
+        return format_trace_id(context.trace_id)
     return trace_id_var.get()
 
 
@@ -49,8 +51,11 @@ class JsonFormatter(logging.Formatter):
             "service": self.service_name,
             "logger": record.name,
             "message": record.getMessage(),
-            "trace_id": trace_id_var.get(),
+            "trace_id": get_trace_id(),
         }
+        for field in ("method", "route", "status", "duration_ms"):
+            if field in record.__dict__:
+                event[field] = record.__dict__[field]
         if record.exc_info:
             event["exc_info"] = self.formatException(record.exc_info)
         # json.dumps échappe les retours à la ligne : une trace d'exception reste sur une seule ligne.
@@ -69,19 +74,23 @@ def configure_logging(service_name: str, level: str | int = "INFO") -> None:
     handler.setFormatter(JsonFormatter(service_name))
     root.addHandler(handler)
     root.setLevel(level.upper() if isinstance(level, str) else level)
+    # Les clients HTTP journalisent l'URL complète (chemin et requête) à l'INFO : la ligne par requête de
+    # l'intergiciel porte déjà la route modèle, on ne garde que les avertissements de ces bibliothèques.
+    for noisy in ("httpx", "httpcore"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
 UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
 
 
 def configure_uvicorn_logging() -> None:
-    """Fait passer les journaux d'uvicorn (démarrage, accès) par le gestionnaire JSON du logger racine.
+    """Redirige les événements du serveur Uvicorn vers le JSON et coupe son journal d'accès.
 
     uvicorn installe ses propres gestionnaires texte, sans propagation, avant de charger l'application : on les
-    retire et on rétablit la propagation. À appeler après `configure_logging`, au chargement de l'application
-    (fabrique `uvicorn --factory`). Idempotente.
+    retire au chargement de l'application. L'intergiciel HTTP émet ses propres événements d'accès.
     """
     for name in UVICORN_LOGGERS:
         logger = logging.getLogger(name)
         logger.handlers.clear()
-        logger.propagate = True
+        logger.propagate = name != "uvicorn.access"
+    logging.getLogger("uvicorn.access").disabled = True

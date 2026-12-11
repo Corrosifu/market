@@ -152,6 +152,32 @@ async def test_invalid_quantity_does_not_touch_stock(quantity):
 
 
 @pytest.mark.anyio
+async def test_reservation_limits_sku_length():
+    http, database = client()
+    sku = "a" * 64
+    database.stock[sku] = {"available": 2, "reserved": 0}
+    async with http:
+        body = {"order_id": "order", "lines": [{"sku": sku + "a", "quantity": 1}]}
+        assert (await http.post("/v1/reservations", json=body)).status_code == 422
+        assert database.updates == []
+        body["lines"][0]["sku"] = sku
+        assert (await http.post("/v1/reservations", json=body)).status_code == 201
+
+
+@pytest.mark.anyio
+async def test_reservation_limits_line_count_before_merging_duplicates():
+    http, database = client()
+    database.stock["a"]["available"] = 100
+    lines = [{"sku": "a", "quantity": 1}] * 50
+    async with http:
+        body = {"order_id": "order", "lines": [*lines, lines[0]]}
+        assert (await http.post("/v1/reservations", json=body)).status_code == 422
+        assert database.updates == []
+        body["lines"] = lines
+        assert (await http.post("/v1/reservations", json=body)).status_code == 201
+
+
+@pytest.mark.anyio
 async def test_reservation_routes_replay_and_reject_opposite_terminal_transition():
     http, database = client()
     body = {"order_id": "order", "lines": [{"sku": "a", "quantity": 2}]}

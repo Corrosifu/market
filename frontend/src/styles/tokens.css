@@ -86,50 +86,50 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --color-bg: #000000;
-    --color-surface: #1d1d1f;
-    --color-surface-raised: #272729;
-    --color-border: #3a3a3d;
-    --color-divider: #2c2c2e;
-    --color-text: #ffffff;
-    --color-text-secondary: #b4b4ba;
-    --color-text-tertiary: #9a9aa0;
+    --color-bg: #170b05;
+    --color-surface: #251409;
+    --color-surface-raised: #321c0f;
+    --color-border: #5a3a27;
+    --color-divider: #3a2415;
+    --color-text: #fff3ea;
+    --color-text-secondary: #d9bfae;
+    --color-text-tertiary: #bfa28f;
     --color-accent: #ff9a70;
     --color-accent-hover: #ffb08e;
     --color-accent-link: #ff9a70;
     --color-accent-focus: #4aa8ff;
-    --color-accent-contrast: #1d1d1f;
-    --color-accent-soft: #3a2218;
-    --color-ok: #30d158;
+    --color-accent-contrast: #1d1008;
+    --color-accent-soft: #4a2512;
+    --color-ok: #4cd37a;
     --color-ok-soft: #12291c;
-    --color-warn: #ff9f0a;
-    --color-warn-soft: #33250e;
+    --color-warn: #ffb340;
+    --color-warn-soft: #3a2a0e;
     --color-critical: #ff8a82;
-    --color-critical-soft: #3a1717;
+    --color-critical-soft: #40191a;
   }
 }
 
 :root[data-theme="dark"] {
-  --color-bg: #000000;
-  --color-surface: #1d1d1f;
-  --color-surface-raised: #272729;
-  --color-border: #3a3a3d;
-  --color-divider: #2c2c2e;
-  --color-text: #ffffff;
-  --color-text-secondary: #b4b4ba;
-  --color-text-tertiary: #9a9aa0;
+  --color-bg: #170b05;
+  --color-surface: #251409;
+  --color-surface-raised: #321c0f;
+  --color-border: #5a3a27;
+  --color-divider: #3a2415;
+  --color-text: #fff3ea;
+  --color-text-secondary: #d9bfae;
+  --color-text-tertiary: #bfa28f;
   --color-accent: #ff9a70;
   --color-accent-hover: #ffb08e;
   --color-accent-link: #ff9a70;
   --color-accent-focus: #4aa8ff;
-  --color-accent-contrast: #1d1d1f;
-  --color-accent-soft: #3a2218;
-  --color-ok: #30d158;
+  --color-accent-contrast: #1d1008;
+  --color-accent-soft: #4a2512;
+  --color-ok: #4cd37a;
   --color-ok-soft: #12291c;
-  --color-warn: #ff9f0a;
-  --color-warn-soft: #33250e;
+  --color-warn: #ffb340;
+  --color-warn-soft: #3a2a0e;
   --color-critical: #ff8a82;
-  --color-critical-soft: #3a1717;
+  --color-critical-soft: #40191a;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,5 +1,6 @@
 """Contrats de la pile locale, sans lire les secrets ni démarrer Docker."""
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -23,7 +24,12 @@ def test_images_match_version_reference():
         assert services()[service]["image"] == f"{image}:{versions[service.upper() + '_IMAGE_TAG']}"
     # La gateway est construite (build de l'interface) : son étape finale doit partir de la même image NGINX.
     dockerfile = (ROOT / "frontend/Dockerfile").read_text(encoding="utf-8")
-    assert f"FROM nginx:{versions['GATEWAY_IMAGE_TAG']}" in dockerfile.splitlines()
+    # L'image est épinglée par digest : `FROM nginx:<tag>@sha256:<64 hex>` (ou le tag seul).
+    tag = versions['GATEWAY_IMAGE_TAG']
+    assert any(
+        line == f"FROM nginx:{tag}" or re.fullmatch(rf"FROM nginx:{re.escape(tag)}@sha256:[0-9a-f]{{64}}", line)
+        for line in dockerfile.splitlines()
+    )
     assert "image" not in services()["gateway"] or services()["gateway"]["image"].startswith("nginx:")
     assert versions["SPARK_VERSION"] == versions["SPARK_KAFKA_CONNECTOR_VERSION"]
 

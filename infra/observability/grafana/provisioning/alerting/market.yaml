@@ -1,0 +1,263 @@
+{
+  "apiVersion": 1,
+  "groups": [
+    {
+      "folder": "Market",
+      "interval": "10s",
+      "name": "Observabilité Market",
+      "orgId": 1,
+      "rules": [
+        {
+          "annotations": {
+            "summary": "Une cible du job est injoignable depuis 30s (hypothèse de démonstration)"
+          },
+          "condition": "B",
+          "data": [
+            {
+              "datasourceUid": "prometheus",
+              "model": {
+                "expr": "max by (job) (up == bool 0)",
+                "instant": true,
+                "range": false,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        0
+                      ],
+                      "type": "gt"
+                    }
+                  }
+                ],
+                "expression": "A",
+                "refId": "B",
+                "type": "threshold"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "30s",
+          "noDataState": "OK",
+          "title": "Service injoignable",
+          "uid": "market-service-injoignable"
+        },
+        {
+          "annotations": {
+            "summary": "Le disjoncteur est ouvert depuis 10s (hypothèse de démonstration)"
+          },
+          "condition": "B",
+          "data": [
+            {
+              "datasourceUid": "prometheus",
+              "model": {
+                "expr": "market_circuit_breaker_state == bool 1",
+                "instant": true,
+                "range": false,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        0
+                      ],
+                      "type": "gt"
+                    }
+                  }
+                ],
+                "expression": "A",
+                "refId": "B",
+                "type": "threshold"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "10s",
+          "noDataState": "OK",
+          "title": "Disjoncteur ouvert",
+          "uid": "market-disjoncteur-ouvert"
+        },
+        {
+          "annotations": {
+            "summary": "Le retard dépasse 1000 messages par partition depuis 1m (hypothèse de démonstration)"
+          },
+          "condition": "B",
+          "data": [
+            {
+              "datasourceUid": "prometheus",
+              "model": {
+                "expr": "(kafka_topic_partition_current_offset - on(topic,partition) last_over_time(market_spark_processed_offset[1h])) > bool 1000",
+                "instant": true,
+                "range": false,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        0
+                      ],
+                      "type": "gt"
+                    }
+                  }
+                ],
+                "expression": "A",
+                "refId": "B",
+                "type": "threshold"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "1m",
+          "noDataState": "OK",
+          "title": "Retard du traitement Spark",
+          "uid": "market-retard-spark"
+        },
+        {
+          "annotations": {
+            "summary": "Le p95 hors SSE dépasse 1 s depuis 2m (hypothèse de démonstration)"
+          },
+          "condition": "B",
+          "data": [
+            {
+              "datasourceUid": "prometheus",
+              "model": {
+                "expr": "histogram_quantile(0.95, sum by (service, le) (rate(market_http_request_duration_seconds_bucket{route!=\"/v1/dashboard/stream\"}[300s]))) > bool 1",
+                "instant": true,
+                "range": false,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        0
+                      ],
+                      "type": "gt"
+                    }
+                  }
+                ],
+                "expression": "A",
+                "refId": "B",
+                "type": "threshold"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "2m",
+          "noDataState": "OK",
+          "title": "Latence HTTP élevée",
+          "uid": "market-latence-http"
+        },
+        {
+          "annotations": {
+            "summary": "L’exportateur ne joint plus NGINX lors de l’évaluation (hypothèse de démonstration)"
+          },
+          "condition": "B",
+          "data": [
+            {
+              "datasourceUid": "prometheus",
+              "model": {
+                "expr": "nginx_up == bool 0",
+                "instant": true,
+                "range": false,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        0
+                      ],
+                      "type": "gt"
+                    }
+                  }
+                ],
+                "expression": "A",
+                "refId": "B",
+                "type": "threshold"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "0s",
+          "noDataState": "OK",
+          "title": "NGINX arrêté",
+          "uid": "market-nginx-arrete"
+        }
+      ]
+    }
+  ]
+}

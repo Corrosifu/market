@@ -96,7 +96,7 @@ class PostgresTransaction:
             "SELECT * FROM delivery.shipments WHERE order_id = :order_id ORDER BY seller_id"), {"order_id": order_id})
         return [shipment_row(row) for row in result.mappings()]
 
-    async def delayed_shipments(self, cutoff: datetime) -> list[ShipmentActivity]:
+    async def delayed_shipments(self, cutoff: datetime, *, limit: int) -> list[ShipmentActivity]:
         result = await self.connection.execute(text("""
             SELECT s.id, s.hub_id, s.status, COALESCE(latest.occurred_at, s.created_at) AS last_event_at
             FROM delivery.shipments AS s
@@ -107,7 +107,8 @@ class PostgresTransaction:
             WHERE s.status <> ALL(CAST(:terminal AS text[]))
               AND COALESCE(latest.occurred_at, s.created_at) <= :cutoff
             ORDER BY last_event_at, s.id
-            """), {"terminal": [status.value for status in TERMINAL], "cutoff": cutoff})
+            LIMIT :limit
+            """), {"terminal": [status.value for status in TERMINAL], "cutoff": cutoff, "limit": limit})
         return [ShipmentActivity(row["id"], row["hub_id"], Status(row["status"]), row["last_event_at"])
                 for row in result.mappings()]
 

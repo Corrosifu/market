@@ -3,7 +3,7 @@ name = "market-streaming"
 version = "0.1.0"
 description = "Job Spark Structured Streaming de Market (présence des colis dans les hubs, saturation)"
 requires-python = ">=3.12"
-dependencies = ["pyspark==3.5.5", "psycopg[binary]>=3.2"]
+dependencies = ["pyspark==3.5.8", "psycopg[binary]>=3.2", "prometheus-client==0.26.0"]
 
 [build-system]
 requires = ["hatchling"]

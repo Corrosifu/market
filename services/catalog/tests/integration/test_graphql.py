@@ -12,7 +12,9 @@ from fastapi.testclient import TestClient
 from market_catalog.settings import GRAPHQL_MAX_ALIASES, GRAPHQL_MAX_DEPTH, GRAPHQL_MAX_TOKENS, MAX_PAGE_SIZE
 from market_common.roles import Role
 from pymongo import monitoring
+from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.database import Database
+from pymongo.errors import WriteError
 
 NOW = datetime(2026, 11, 15, tzinfo=UTC)
 SELLERS = [f"seller-{i}" for i in range(3)]
@@ -123,7 +125,8 @@ def test_graphql_mutations_apply_the_same_changes_seen_in_rest(
     ''', headers=WRITER_HEADERS)
     price = {"amount": "25.00", "currency": "GBP"}
     assert updated == {"data": {"updateProduct": {"title": "Nouveau titre", "price": price}}}
-    assert gql.get(path).json()["price"] == price
+    assert gql.get(path).json()["price"] == {**price, "list_amount": None, "discount_percent": None,
+                                             "promotion_ends_at": None}
     assert list(mongo_db.offers.find({"product_id": "p-00"}).distinct("_id")) == ["existing"]
 
     for mutation, status in [("archiveProduct", "inactive"), ("restoreProduct", "active")]:
@@ -136,6 +139,76 @@ def test_graphql_mutations_apply_the_same_changes_seen_in_rest(
     }
     delete_stock.assert_awaited_once_with(sku)
     assert gql.get(path, headers=WRITER_HEADERS).status_code == 404
+
+
+@pytest.mark.parametrize("creating", [True, False], ids=["create", "update"])
+def test_invalid_category_attributes_are_reported_without_mongo_details(
+    gql: TestClient, mongo_db: Database[dict[str, Any]], creating: bool,
+) -> None:
+    attributes = {"pages": 0, "book_format": "valeur-confidentielle"}
+    if creating:
+        mongo_db.sellers.insert_one({"_id": WRITER_HEADERS["X-User-Id"], "name": "Gestionnaire", "created_at": NOW})
+        mutation = "mutation ($input: ProductInput!) { createProduct(input: $input) { id } }"
+        variables = {"input": {"title": "Livre invalide", "category": "books", "priceGbp": "1.00",
+                               "initialStock": 0, "attributes": attributes}}
+    else:
+        mutation = 'mutation ($input: ProductPatchInput!) { updateProduct(id: "p-00", input: $input) { id } }'
+        variables = {"input": {"attributes": attributes}}
+
+    body = run(gql, mutation, variables, headers=WRITER_HEADERS)
+
+    [error] = body["errors"]
+    assert error["message"] == "Produit invalide."
+    assert error["extensions"]["code"] == "BAD_USER_INPUT"
+    assert {field["path"] for field in error["extensions"]["fields"]} == {
+        "attributes.pages", "attributes.book_format",
+    }
+    assert {field["message"] for field in error["extensions"]["fields"]} == {
+        "Le produit ne respecte pas le schéma de sa catégorie.",
+    }
+    assert "valeur-confidentielle" not in str(body) and "schemaRulesNotSatisfied" not in str(body)
+
+
+def test_unknown_category_attributes_have_a_bounded_error_response(gql: TestClient) -> None:
+    attributes = {f"unknown_{i:03d}_" + "x" * 100: 1 for i in range(60)}
+    response = gql.post("/v1/catalog/graphql", headers=WRITER_HEADERS, json={
+        "query": 'mutation ($input: ProductPatchInput!) { updateProduct(id: "p-00", input: $input) { id } }',
+        "variables": {"input": {"attributes": attributes}},
+    })
+
+    assert response.status_code == 200
+    [error] = response.json()["errors"]
+    extensions = error["extensions"]
+    assert extensions["code"] == "BAD_USER_INPUT"
+    assert extensions["truncated"] is True
+    fields = extensions["fields"]
+    assert len(fields) == len({field["path"] for field in fields}) == 20
+    assert all(field["path"].startswith("attributes.unknown_") and len(field["path"]) == 80 for field in fields)
+    assert len(response.content) < 4_000
+
+
+def test_malformed_mongo_validation_details_keep_public_errors(
+    gql: TestClient, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    failure = WriteError("détail interne", 121, {
+        "errInfo": {"details": {"operatorName": "$or", "clausesNotSatisfied": [
+            {}, {"details": None}, {"details": []},
+            {"details": {"operatorName": "$jsonSchema", "schemaRulesNotSatisfied": [
+                {"propertiesNotSatisfied": [{"propertyName": []}, {"propertyName": "attributes", "details": None}]},
+            ]}},
+        ]}},
+    })
+    monkeypatch.setattr(AsyncCollection, "find_one_and_update", AsyncMock(side_effect=failure))
+
+    rest = gql.patch("/v1/catalog/products/p-00", json={"title": "Titre"}, headers=WRITER_HEADERS)
+    body = run(gql, 'mutation { updateProduct(id: "p-00", input: {title: "Titre"}) { id } }',
+               headers=WRITER_HEADERS)
+
+    assert rest.status_code == 422
+    [error] = body["errors"]
+    assert error["extensions"]["code"] == "BAD_USER_INPUT"
+    assert [field["path"] for field in error["extensions"]["fields"]] == ["attributes"]
+    assert "détail interne" not in str(body) + rest.text
 
 
 @pytest.mark.parametrize("first", [1, 5, PRODUCT_COUNT])

@@ -5,9 +5,12 @@ from sqlalchemy import URL
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 
-class Settings(BaseServiceSettings):
-    model_config = SettingsConfigDict(hide_input_in_errors=True)
+class ServiceSettings(BaseServiceSettings):
     service_name: str = "payment"
+
+
+class Settings(ServiceSettings):
+    model_config = SettingsConfigDict(hide_input_in_errors=True)
     postgres_host: str = "postgres"
     postgres_port: int = Field(default=5432, ge=1, le=65535)
     postgres_db: str = "market"

@@ -1,8 +1,10 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
 import { SessionProvider } from "../app/session";
 import { Catalog } from "./Catalog";
 import { ProductPage } from "./Product";
+
+afterEach(() => { window.location.hash = ""; });
 
 function renderCatalog(products: Promise<Response> | ((path: string) => Promise<Response>)) {
   vi.stubGlobal("fetch", vi.fn((path: string) => path.includes("/categories")
@@ -102,14 +104,13 @@ it("conserve la grille pendant la pagination, la recherche et le filtre, puis en
   await act(async () => complete(Response.json({ items })));
   expect(screen.queryByText("Mise à jour des produits…")).toBeNull();
 
-  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "article" } });
-  fireEvent.click(screen.getByRole("button", { name: "Rechercher" }));
-  expectUpdating();
+  window.location.hash = "/?q=article";
+  await waitFor(expectUpdating);
   expect(products).toHaveBeenLastCalledWith("/v1/catalog/products?first=20&q=article");
 
-  fireEvent.change(screen.getByLabelText("Catégorie"), { target: { value: "test" } });
+  fireEvent.click(screen.getByRole("link", { name: "test" }));
+  await waitFor(() => expect(products).toHaveBeenLastCalledWith("/v1/catalog/products?first=20&category=test&q=article"));
   expectUpdating();
-  expect(products).toHaveBeenLastCalledWith("/v1/catalog/products?first=20&category=test&q=article");
   await act(async () => complete(new Response(null, { status: 503 })));
   expect(await screen.findByText("Données périmées.")).toBeVisible();
   expect(screen.getByRole("link", { name: "Produit 0" })).toBeVisible();

@@ -81,9 +81,9 @@ docker run --rm --network none --memory 2g -e PYTHONDONTWRITEBYTECODE=1 \
 
 ## Source et périmètre
 
-Le volet historique du paquet Market v3 est issu d’**UCI Online Retail II**
+Le volet historique du paquet Market v3.1 (v3 plus surcouche) est issu d’**UCI Online Retail II**
 (Daqing Chen, 2012), sous licence **CC BY 4.0**. Le paquet complète cet extrait
-avec des données synthétiques pour la marketplace. [Notice UCI](https://doi.org/10.24432/C5CG6D) · [Paquet Market v3](demo/README.md)
+avec des données synthétiques pour la marketplace. [Notice UCI](https://doi.org/10.24432/C5CG6D) · [Paquet Market v3.1](demo/README.md)
 
 Le périmètre actuel écarte Delta Live, Z-ORDER et les optimisations Delta,
 l’évolution automatique des schémas, ainsi que la planification et le pilotage

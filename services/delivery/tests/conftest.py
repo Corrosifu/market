@@ -62,14 +62,14 @@ class MemoryRepository:
     async def order_shipments(self, order_id):
         return sorted((s for s in self.shipments.values() if s.order_id == order_id), key=lambda s: s.seller_id)
 
-    async def delayed_shipments(self, cutoff):
+    async def delayed_shipments(self, cutoff, *, limit):
         rows = []
         for shipment in self.shipments.values():
             events = self.events.get(shipment.id, [])
             last_event_at = max((event.occurred_at for event in events), default=shipment.created_at)
             if shipment.status not in TERMINAL and last_event_at <= cutoff:
                 rows.append(ShipmentActivity(shipment.id, shipment.hub_id, shipment.status, last_event_at))
-        return sorted(rows, key=lambda row: (row.last_event_at, row.shipment_id))
+        return sorted(rows, key=lambda row: (row.last_event_at, row.shipment_id))[:limit]
 
     async def shipment(self, shipment_id, *, lock=False):
         return self.shipments.get(shipment_id)

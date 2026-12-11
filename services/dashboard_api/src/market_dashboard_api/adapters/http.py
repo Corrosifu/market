@@ -12,6 +12,7 @@ from market_common.resilience import (
     CircuitOpenError,
     RetryPolicy,
     call_resilient,
+    with_timeout,
 )
 from market_common.roles import Role
 from market_dashboard_api.models import ServiceHealth
@@ -59,11 +60,12 @@ class HttpSource:
         self._url = url.rstrip("/")
         self._transport = transport
         self._retry = RetryPolicy(retry_on=TRANSIENT_FAILURES)
+        # Une sonde de santé ne modifie pas le circuit des lectures métier.
+        self._probe_breaker = CircuitBreaker(f"{name}-probe", failure_threshold=3, reset_timeout_seconds=5,
+                                             failure_types=TRANSIENT_FAILURES)
+        # Le circuit principal est celui publié pour la dépendance.
         self._breaker = CircuitBreaker(name, failure_threshold=3, reset_timeout_seconds=5,
                                        failure_types=TRANSIENT_FAILURES)
-        # Une sonde de santé ne modifie pas le circuit des lectures métier.
-        self._probe_breaker = CircuitBreaker(f"{name}-readyz", failure_threshold=3, reset_timeout_seconds=5,
-                                             failure_types=TRANSIENT_FAILURES)
         self._bulkhead = Bulkhead(name, max_concurrent=8)
 
     async def _get(self, path: str) -> tuple[int, bytes]:
@@ -95,9 +97,14 @@ class HttpSource:
 
     async def health(self) -> ServiceHealth:
         start = time.monotonic()
+
+        async def attempt() -> tuple[int, bytes]:
+            return await self._probe_breaker.call(lambda: with_timeout(lambda: self._get("/readyz"), 1.5))
+
         try:
-            status, _ = await call_resilient(lambda: self._get("/readyz"), idempotent=True, timeout_seconds=1.5,
-                                             retry=self._retry, breaker=self._probe_breaker, bulkhead=self._bulkhead)
+            status, _ = await self._bulkhead.call(
+                lambda: self._retry.call(attempt, idempotent=True, target=self._breaker.name),
+            )
         except READ_FAILURES:
             return ServiceHealth(name=self.name, status="down", latency_ms=None)
         return ServiceHealth(name=self.name, status="ok" if 200 <= status < 300 else "degraded",

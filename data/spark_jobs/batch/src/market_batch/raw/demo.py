@@ -20,7 +20,7 @@ from pyspark.sql.types import LongType, StringType, StructType
 _LOGGER = logging.getLogger(__name__)
 ARCHIVE_NAME = "Market_English_v3.zip"
 # Empreinte de data/demo/manifest.json, hors du périmètre de copie de l'image batch.
-ARCHIVE_SHA256 = "f7c08623b9987bcf8f017daf6d3b0a25bc5131dbc9db6c655854724afef205fc"
+ARCHIVE_SHA256 = "2d49c280ead8d97d73b9fe81501f86b7c5b65d316513476a3712b01854d1a2a7"
 
 
 def _table_members(package: ZipFile) -> dict[str, ZipInfo]:

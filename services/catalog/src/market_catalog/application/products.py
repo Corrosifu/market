@@ -323,7 +323,7 @@ async def create_product(
     check_attributes(draft.attributes, MAX_ATTRIBUTE_DEPTH)
     cents = price_in_cents(draft.price_gbp)
     if type(draft.initial_stock) is not int or not 0 <= draft.initial_stock <= MAX_INITIAL_STOCK:
-        raise InvalidRequest(f"initial_stock doit être un entier entre 0 et {MAX_INITIAL_STOCK}")
+        raise InvalidRequest(f"initial_stock doit être un entier entre 0 et {MAX_INITIAL_STOCK}", path="initial_stock")
     try:
         seller = await repo.find_seller(seller_id)
     except Exception as err:

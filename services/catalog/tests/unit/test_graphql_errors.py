@@ -36,6 +36,7 @@ class BrokenCatalog:
 def client() -> TestClient:
     app = create_app(CatalogSettings(mongo_url=SecretStr("mongodb://unused.invalid/catalog"), environment="test"))
     app.state.catalog = BrokenCatalog()
+    app.state.category_schemas = {"books": {}}
     return TestClient(app, raise_server_exceptions=False)
 
 
@@ -90,3 +91,44 @@ def test_management_mutations_report_authentication_and_role_errors(client: Test
     assert anonymous.status_code == customer.status_code == 200
     assert anonymous.json()["errors"][0]["extensions"]["code"] == "UNAUTHENTICATED"
     assert customer.json()["errors"][0]["extensions"]["code"] == "FORBIDDEN"
+
+
+@pytest.mark.parametrize(("mutation", "input_value", "messages"), [
+    (
+        "mutation ($input: ProductInput!) { createProduct(input: $input) { id } }",
+        {"title": "", "category": "books", "priceGbp": "privé", "initialStock": -1, "description": "x" * 2001},
+        {"title": "Valeur trop courte.", "price_gbp": "Format invalide.", "initial_stock": "Valeur hors limites.",
+         "description": "Valeur trop longue."},
+    ),
+    (
+        'mutation ($input: ProductPatchInput!) { updateProduct(id: "absent", input: $input) { id } }',
+        {"category": "absent"},
+        {"category": "Catégorie sans schéma."},
+    ),
+    (
+        'mutation ($input: ProductPatchInput!) { updateProduct(id: "absent", input: $input) { id } }',
+        {"attributes": {"pages": 2**64}},
+        {"attributes.pages": "entier d'attribut hors de 64 bits"},
+    ),
+    (
+        'mutation ($input: ProductPatchInput!) { updateProduct(id: "absent", input: $input) { id } }',
+        {"title": None},
+        {"title": "valeur nulle interdite"},
+    ),
+])
+def test_mutations_report_public_validation_fields(
+    client: TestClient, mutation: str, input_value: dict[str, Any], messages: dict[str, str],
+) -> None:
+    response = client.post("/v1/catalog/graphql", json={"query": mutation, "variables": {"input": input_value}},
+                           headers={"X-User-Role": Role.CATALOG_MANAGER, "X-User-Id": "writer"})
+    assert response.status_code == 200
+    body = response.json()
+    [error] = body["errors"]
+    assert body["data"] is None
+    assert error["message"] == "Produit invalide."
+    assert error["extensions"]["code"] == "BAD_USER_INPUT"
+    fields = error["extensions"]["fields"]
+    assert sorted(fields, key=lambda field: field["path"]) == [
+        {"path": path, "message": message} for path, message in sorted(messages.items())
+    ]
+    assert "privé" not in response.text

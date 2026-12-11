@@ -3,7 +3,9 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
+from market_common.telemetry import instrument_engine
 from market_dashboard_api.adapters.http import SourceUnavailable
+from opentelemetry.sdk.trace import TracerProvider
 from pydantic import AwareDatetime, BaseModel
 from sqlalchemy import URL, TextClause, text
 from sqlalchemy.engine import RowMapping
@@ -26,11 +28,13 @@ class HubWindow(BaseModel):
 
 
 class Realtime:
-    def __init__(self, url: URL | None) -> None:
+    def __init__(self, url: URL | None, *, tracer_provider: TracerProvider | None = None) -> None:
         self._engine: AsyncEngine | None = None
         if url is not None:
             self._engine = create_async_engine(url, pool_pre_ping=True, hide_parameters=True, pool_size=2,
                                                max_overflow=0, connect_args={"timeout": 1})
+            if tracer_provider is not None:
+                instrument_engine(self._engine, tracer_provider=tracer_provider)
 
     async def _read(self, query: TextClause, parameters: Mapping[str, Any] | None = None) -> Sequence[RowMapping]:
         if self._engine is None:

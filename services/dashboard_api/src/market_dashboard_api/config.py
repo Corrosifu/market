@@ -4,10 +4,13 @@ from pydantic_settings import SettingsConfigDict
 from sqlalchemy import URL
 
 
-class Settings(BaseServiceSettings):
+class ServiceSettings(BaseServiceSettings):
+    service_name: str = "dashboard_api"
+
+
+class Settings(ServiceSettings):
     model_config = SettingsConfigDict(hide_input_in_errors=True, allow_inf_nan=False)
 
-    service_name: str = "dashboard-api"
     pseudonymization_key: SecretStr
     order_url: str = "http://order:8000"
     delivery_url: str = "http://delivery:8000"
@@ -30,6 +33,7 @@ class Settings(BaseServiceSettings):
     order_spike_factor: float = Field(default=2, gt=1)
     dashboard_poll_seconds: float = Field(default=5, gt=0)
     dashboard_inventory_poll_seconds: float = Field(default=5, gt=0)
+    dashboard_services_cache_seconds: float = Field(default=3, gt=0)
     dashboard_sse_interval_seconds: float = Field(default=1, gt=0)
     dashboard_sse_max_seconds: float = Field(default=600, gt=0)
     dashboard_stale_after_seconds: float = Field(default=15, gt=0)

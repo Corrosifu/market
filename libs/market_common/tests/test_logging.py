@@ -17,6 +17,7 @@ from market_common.logging import (
     trace_id_context,
     trace_id_var,
 )
+from opentelemetry.trace import NonRecordingSpan, SpanContext, TraceFlags, use_span
 
 
 @pytest.fixture
@@ -81,6 +82,23 @@ def test_trace_id_context_restores_previous_value() -> None:
     finally:
         trace_id_var.reset(token)
     assert get_trace_id() is None
+
+
+def test_otel_trace_id_takes_precedence_over_manual_context(
+    capture: tuple[logging.Logger, io.StringIO],
+) -> None:
+    logger, stream = capture
+    span = NonRecordingSpan(
+        SpanContext(trace_id=0xABC123, span_id=1, is_remote=False, trace_flags=TraceFlags(0))
+    )
+
+    with trace_id_context("fond"):
+        with use_span(span):
+            logger.info("dans le span")
+            assert get_trace_id() == "00000000000000000000000000abc123"
+        logger.info("hors du span")
+
+    assert [event["trace_id"] for event in lines(stream)] == ["00000000000000000000000000abc123", "fond"]
 
 
 def test_exception_is_serialized_on_the_same_line(capture: tuple[logging.Logger, io.StringIO]) -> None:

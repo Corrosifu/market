@@ -16,6 +16,7 @@ from market_common.resilience import (
     CircuitOpenError,
     RetryPolicy,
     call_resilient,
+    with_timeout,
 )
 from market_common.roles import Role
 from pydantic import BaseModel, Field, ValidationError
@@ -57,11 +58,12 @@ class InventoryClient:
         self._connection = HTTPSConnection if url.scheme == "https" else HTTPConnection
         self._path = url.path.rstrip("/") + "/v1/inventory"
         self._retry = RetryPolicy(retry_on=_FAILURES)
-        self._breaker = CircuitBreaker("inventory", failure_threshold=3, reset_timeout_seconds=10,
-                                       failure_types=_FAILURES)
         # Un échec de PUT peut ouvrir le circuit principal. La compensation garde son propre circuit.
         self._delete_breaker = CircuitBreaker("inventory-delete", failure_threshold=3, reset_timeout_seconds=10,
                                               failure_types=_FAILURES)
+        # Le circuit principal est celui publié pour la dépendance.
+        self._breaker = CircuitBreaker("inventory", failure_threshold=3, reset_timeout_seconds=10,
+                                       failure_types=_FAILURES)
         self._bulkhead = Bulkhead("inventory", max_concurrent=10, max_queue=20)
 
     def _request(self, method: str, path: str, body: bytes | None) -> bytes:
@@ -88,7 +90,7 @@ class InventoryClient:
         return await call_resilient(
             lambda: asyncio.to_thread(self._request, method, self._path + suffix, body),
             idempotent=True, timeout_seconds=_CALL_TIMEOUT, retry=self._retry,
-            breaker=self._delete_breaker if method == "DELETE" else self._breaker, bulkhead=self._bulkhead,
+            breaker=self._breaker, bulkhead=self._bulkhead,
         )
 
     async def put_stock(self, sku: str, available: int, seller_id: str) -> None:
@@ -96,7 +98,14 @@ class InventoryClient:
         await self._call("PUT", "/" + quote(sku, safe=""), body)
 
     async def delete_stock(self, sku: str) -> None:
-        await self._call("DELETE", "/" + quote(sku, safe=""))
+        path = self._path + "/" + quote(sku, safe="")
+
+        async def attempt() -> bytes:
+            return await self._delete_breaker.call(
+                lambda: with_timeout(lambda: asyncio.to_thread(self._request, "DELETE", path, None), _CALL_TIMEOUT),
+            )
+
+        await self._bulkhead.call(lambda: self._retry.call(attempt, idempotent=True, target=self._breaker.name))
 
     async def stock_by_sku(self, skus: list[str]) -> dict[str, int] | None:
         if not skus:

@@ -1,16 +1,18 @@
-# Jeu de démonstration Market v3
+# Jeu de démonstration Market v3.1
 
 `make fetch-data` télécharge l'asset épinglé dans `manifest.json`, contrôle son
 SHA-256, puis exécute `python -B verify.py` du paquet. Un ZIP correct déjà
-présent dans `.cache/` est réutilisé sans accès réseau. Un ZIP dont l'empreinte
-diffère est refusé avant toute extraction ou exécution.
+présent dans `.cache/` est réutilisé sans accès réseau. Un ZIP en cache dont
+l'empreinte diffère (ancienne version) est supprimé puis retéléchargé et
+revérifié ; un téléchargement qui ne correspond pas non plus au manifeste est
+refusé (erreur fatale) avant toute extraction ou exécution.
 
 Le ZIP reste en cache. Chaque utilisation extrait une copie temporaire neuve,
 la vérifie et la supprime en quittant la commande. Les scripts du paquet
-restent ceux de l'archive. Le paquet v3 contient des séparateurs Windows dans
+restent ceux de l'archive. Le paquet contient des séparateurs Windows dans
 `SHA256SUMS` ; les noms de chemins de cette seule copie temporaire de l'index
 sont adaptés à l'OS. Les empreintes, les données et `verify.py` sont conservés
-à l'identique. Le vérificateur original contrôle les 63 fichiers et la
+à l'identique. Le vérificateur original contrôle tous les fichiers de son index (65 dans la v3.1) et la
 couverture complète de son index. Le ZIP épinglé est conservé octet pour octet.
 
 ## Profils et correspondance
@@ -29,7 +31,8 @@ signalé et la pile continue avec les fixtures locales. Une erreur d'intégrité
 de validation ou d'import termine la commande avec un code non nul.
 
 Les identifiants `PRD_`, `SELLER_SYN_` et `OFFER_SYN_` restent ceux du paquet.
-Les produits utilisent `name` comme `title`, `category_id` comme `category`,
+Les produits utilisent `name_fr` de `tables/product_translations_fr.csv` comme `title`
+(repli sur `name` pour un paquet sans cette table) et `description_fr` comme `description`, `category_id` comme `category`,
 le premier `seller_ids` comme `seller_id` et conservent leurs attributs.
 Dans `electronics`, `synthetic_brand` fournit `attributes.brand`.
 Les offres utilisent le prix de référence du produit en GBP, calculé avec
@@ -38,8 +41,29 @@ possèdent déjà deux décimales. Les champs étrangers au modèle du catalogue
 ne sont pas importés. Chaque document conserve son `provenance_kind` et
 reçoit la date déterministe `2026-05-01T00:00:00Z` au type BSON date.
 
-## Photos des produits
+## Paquet v3.1 : délais variés et français
 
+Le paquet v3.1 est le paquet v3 passé dans une surcouche déterministe, `data/demo/overlay_v31.py`
+(bibliothèque standard seule ; décisions et paramètres dans l'ADR 0001, amendement du 2026-12-06). Les comptes, les
+identifiants et les 300 premières commandes du profil `ci` ne changent pas ; `generate.py` n'est pas modifié.
+Seule exception aux comptes : `carriers` passe de 1 à 3 lignes (transporteurs **synthétiques** de vitesses différentes).
+
+- **Délais variés** : trois transporteurs (Express ×0,60, Standard ×1,00, Économique ×1,50), deux hubs de destination
+  lents (`HUB_SYN_04` ×2,0, `HUB_SYN_06` ×1,4) et huit vendeurs lents (préparation ×3,0). Les écarts sont **injectés par
+  nous** : un registre de promesses qui les retrouve redécouvre une vérité connue, pas un phénomène observé. Les données
+  restent `synthetic`, `provenance_kind` est inchangé. La saturation de `HUB_SYN_01` (scène 2 : 0,92 le 2026-05-31 à
+  12:00, 276 colis) est identique octet pour octet ; mesures avant et après dans `overlay_v31_report.json`.
+- **Français** : `tables/product_translations_fr.csv` donne le nom et la description de chacun des 4 919 produits
+  (2 369 noms réels du catalogue de référence traduits, 2 550 noms synthétiques composés). La table est versionnée dans
+  `data/demo/translations/` (`real_names_fr.tsv`, relu par échantillon, et `build_products_fr.py`) ; la traduction est un
+  outil de préparation hors ligne, le produit n'embarque aucune IA générative. Les descriptions ne contiennent
+  aucune caractéristique inventée. `products.jsonl` garde le nom source anglais, qui sert à reconnaître les non-produits.
+  Vendeurs et clients restent « synthétiques » ou « pseudonymisés » (jamais « anonymes »).
+
+Reconstruction : `python -I data/demo/overlay_v31.py --source DOSSIER_V3 --out DOSSIER_V31 --translations data/demo/translations/products_fr.csv --report data/demo/overlay_v31_report.json --zip Market_English_v3.1.zip`.
+Le ZIP publié est l'asset `dataset-v3.1` du dépôt public (publication par l'équipe).
+
+## Photos des produits
 Avec MinIO déjà démarré (profil Compose `data`), utiliser un paquet local depuis la racine du dépôt.
 
 ```bash

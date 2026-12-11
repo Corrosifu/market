@@ -7,16 +7,47 @@ une coroutine déjà créée, pour pouvoir la relancer à chaque tentative. Comp
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
+from threading import Lock
+from typing import Literal
+from weakref import WeakSet, WeakValueDictionary
 
 type Operation[T] = Callable[[], Awaitable[T]]
 type Sleep = Callable[[float], Awaitable[None]]
 type Clock = Callable[[], float]
+type _ResilienceEvent = Literal["retry", "bulkhead_rejection"]
+type _Observer = Callable[[_ResilienceEvent, str], None]
 
 MAX_BACKOFF_SECONDS = 0.2
+_observation_lock = Lock()
+_breakers: WeakValueDictionary[str, CircuitBreaker] = WeakValueDictionary()
+_observers: WeakSet[_Observer] = WeakSet()
+_logger = logging.getLogger(__name__)
+
+
+def _live_circuit_breakers() -> tuple[CircuitBreaker, ...]:
+    with _observation_lock:
+        return tuple(_breakers.values())
+
+
+def _observe_resilience(observer: _Observer) -> None:
+    """Abonne un observateur tant que son propriétaire le conserve."""
+    with _observation_lock:
+        _observers.add(observer)
+
+
+def _notify(event: _ResilienceEvent, target: str) -> None:
+    with _observation_lock:
+        observers = tuple(_observers)
+    for observer in observers:
+        try:
+            observer(event, target)
+        except Exception:
+            _logger.exception("Échec de l'observation de la résilience")
 
 
 class CallTimeoutError(TimeoutError):
@@ -77,9 +108,12 @@ class RetryPolicy:
         if not 0 <= self.backoff_seconds <= MAX_BACKOFF_SECONDS:
             raise ValueError(f"attente entre tentatives comprise entre 0 et {MAX_BACKOFF_SECONDS} s")
 
-    async def call[T](self, operation: Operation[T], *, idempotent: bool) -> T:
+    async def call[T](self, operation: Operation[T], *, idempotent: bool, target: str | None = None) -> T:
+        """Exécute l'appel ; `target` identifie la dépendance pour l'observation des retries."""
         attempts = self.attempts if idempotent else 1
         for attempt in range(1, attempts + 1):
+            if attempt > 1 and target is not None:
+                _notify("retry", target)
             try:
                 return await operation()
             except NEVER_RETRIED:
@@ -129,12 +163,15 @@ class CircuitBreaker:
         self._failures = 0
         self._opened_at: float | None = None
         self._trial_in_flight = False
+        with _observation_lock:
+            _breakers[name] = self
 
     @property
     def state(self) -> CircuitState:
-        if self._opened_at is None:
+        opened_at = self._opened_at
+        if opened_at is None:
             return CircuitState.CLOSED
-        if self._trial_in_flight or self._clock() - self._opened_at >= self.reset_timeout_seconds:
+        if self._trial_in_flight or self._clock() - opened_at >= self.reset_timeout_seconds:
             return CircuitState.HALF_OPEN
         return CircuitState.OPEN
 
@@ -187,6 +224,7 @@ class Bulkhead:
 
     async def call[T](self, operation: Operation[T]) -> T:
         if self._admitted >= self.max_concurrent + self.max_queue:
+            _notify("bulkhead_rejection", self.name)
             raise BulkheadFullError(self.name)
         self._admitted += 1
         try:
@@ -215,4 +253,4 @@ async def call_resilient[T](
     async def attempt() -> T:
         return await breaker.call(lambda: with_timeout(operation, timeout_seconds))
 
-    return await bulkhead.call(lambda: retry.call(attempt, idempotent=idempotent))
+    return await bulkhead.call(lambda: retry.call(attempt, idempotent=idempotent, target=breaker.name))

@@ -157,7 +157,7 @@ n'est lu par Settings, aucun secret n'a de valeur par défaut.
 ## Image et vérification
 
 Construire depuis la racine : `docker build -f services/order/Dockerfile -t market-order:dev .`.
-L'image Python 3.12.10 installe les seules dépendances d'exécution avec uv, démarre sous
+L'image Python 3.12.16 installe les seules dépendances d'exécution avec uv, démarre sous
 UID 10001, applique `alembic -c /app/services/order/alembic.ini upgrade head`, puis lance
 `uvicorn market_order.main:app --host 0.0.0.0 --port 8000 --workers 1`. Les routes
 `/healthz` et `/readyz` vérifient respectivement le processus et PostgreSQL.

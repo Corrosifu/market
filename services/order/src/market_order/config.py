@@ -15,9 +15,14 @@ class SummarySettings(BaseModel):
     order_summary_hourly_window_hours: int = Field(default=12, ge=1)
 
 
-class Settings(BaseServiceSettings, SummarySettings):
-    model_config = SettingsConfigDict(hide_input_in_errors=True)
+class ServiceSettings(BaseServiceSettings):
     service_name: str = "order"
+    # Les commandes du jeu de démonstration sont synthétiques ; à passer à false avec des ventes réelles.
+    order_data_is_synthetic: bool = True
+
+
+class Settings(ServiceSettings, SummarySettings):
+    model_config = SettingsConfigDict(hide_input_in_errors=True)
     environment: str = "local"
     postgres_host: str = "postgres"
     postgres_port: int = Field(default=5432, ge=1, le=65535)

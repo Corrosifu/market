@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { getProduct, type Product } from "../api/catalog";
-import { formatAmount } from "../api/format";
+import { Price } from "../components/Price";
 import { useAnnounce } from "../app/announcements";
 import { MAX_QUANTITY, type CartLine } from "../app/cart";
 import { useResource } from "../app/resource";
 import { useSession } from "../app/session";
 import { Empty, Failure, Loading, Stock } from "../components/Feedback";
 import { ProductPhoto } from "../components/ProductPhoto";
-import { categoryName } from "./Catalog";
+import { attributeLabel, categoryLabel, valueLabel } from "../app/labels";
 
 export function ProductPage({ id, add }: { id: string; add: (line: CartLine) => string | null }) {
   const { session } = useSession();
@@ -34,10 +34,10 @@ function ProductDetail({ product, add }: { product: Product; add: (line: CartLin
     <ProductGallery product={product} />
     <section className="stack">
       <div className="stack compact">
-        <p className="category">{categoryName(product.category)}</p>
+        <p className="category">{categoryLabel(product.category)}</p>
         <h1>{title}</h1>
         <div className="row">
-          <strong className="detail-price">{price ? formatAmount(price.amount) : "Prix indisponible"}</strong>
+          <strong className="detail-price"><Price price={price} className="" /></strong>
           <Stock availability={product.availability} />
         </div>
         {product.description && <p>{product.description}</p>}
@@ -91,7 +91,7 @@ function Attributes({ product }: { product: Product }) {
     <h2 id="attributes-title">Caractéristiques</h2>
     {attributes.length ? <dl className="details">
       {attributes.map(([name, value]) => <div key={name}>
-        <dt>{categoryName(name)}</dt><dd>{attributeValue(value)}</dd>
+        <dt>{attributeLabel(name)}</dt><dd>{attributeValue(value)}</dd>
       </div>)}
     </dl> : <Empty>Aucune caractéristique renseignée.</Empty>}
   </section>;
@@ -101,5 +101,6 @@ function attributeValue(value: unknown): string {
   if (value === null || value === undefined) return "Non renseigné";
   if (typeof value === "boolean") return value ? "Oui" : "Non";
   if (Array.isArray(value)) return value.map(attributeValue).join(", ");
+  if (typeof value === "string") return valueLabel(value);
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }

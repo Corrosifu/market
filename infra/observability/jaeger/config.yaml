@@ -1,0 +1,28 @@
+extensions:
+  jaeger_storage:
+    backends:
+      market:
+        memory:
+          max_traces: 5000
+  jaeger_query:
+    storage:
+      traces: market
+    http:
+      endpoint: 0.0.0.0:16686
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+exporters:
+  jaeger_storage_exporter:
+    trace_storage: market
+
+service:
+  extensions: [jaeger_storage, jaeger_query]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [jaeger_storage_exporter]

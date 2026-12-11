@@ -1,13 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getCategories, getProducts, type Product } from "../api/catalog";
+import { changeCatalogProductState } from "../api/catalog-graphql";
 import { request } from "../api/client";
 import { formatAmount } from "../api/format";
+import { categoryLabel } from "../app/labels";
 import { useResource } from "../app/resource";
 import { useSession } from "../app/session";
 import { Empty, Stock } from "../components/Feedback";
 import { Dialog } from "./Dialog";
-import { mutationMessage } from "./Fields";
 import { ProductForm } from "./ProductForm";
+import { ProductGraphqlLookup } from "./ProductGraphqlLookup";
+import { catalogMutationMessage } from "./product-fields";
 import { ResourceFeedback } from "./ResourceFeedback";
 
 export function CatalogTab({ token }: { token: string }) {
@@ -18,6 +21,7 @@ export function CatalogTab({ token }: { token: string }) {
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("all");
   const [editor, setEditor] = useState<{ product?: Product }>();
+  const [lookup, setLookup] = useState<{ id: string; revision: number }>();
   const [message, setMessage] = useState("");
   const [deletion, setDeletion] = useState<Product>();
   const [pending, setPending] = useState(false);
@@ -57,19 +61,15 @@ export function CatalogTab({ token }: { token: string }) {
     setPending(true);
     setFailure(undefined);
     setMessage("");
-    const id = encodeURIComponent(product.id);
     try {
-      if (action === "delete") {
-        await request<void>(`/v1/catalog/products/${id}`, { token, method: "DELETE" });
-        setDeletion(undefined);
-      } else {
-        await request(`/v1/catalog/products/${id}/${action}`, { token, method: "POST" });
-      }
+      await changeCatalogProductState(product.id, action, token);
+      if (action === "delete") setDeletion(undefined);
+      setLookup((previous) => previous?.id === product.id ? undefined : previous);
       setMessage({ archive: "Produit archivé.", restore: "Produit réactivé.", delete: "Produit supprimé." }[action]);
       if (action !== "delete" && status !== "all") setFocusToolbar(true);
       products.refresh();
     } catch (error) {
-      setFailure(mutationMessage(error));
+      setFailure(catalogMutationMessage(error));
     } finally {
       setPending(false);
     }
@@ -90,7 +90,7 @@ export function CatalogTab({ token }: { token: string }) {
         <label className="field">Catégorie
           <select className="filter" value={category} onChange={(event) => setCategory(event.target.value)}>
             <option value="">Toutes les catégories</option>
-            {categoryNames.map((name) => <option key={name}>{name}</option>)}
+            {categoryNames.map((name) => <option key={name} value={name}>{categoryLabel(name)}</option>)}
           </select>
         </label>
         {canWrite && <label className="field">Statut
@@ -110,6 +110,7 @@ export function CatalogTab({ token }: { token: string }) {
     </div>
     <p className={message ? "feedback" : "visually-hidden"} role="status">{message}</p>
     {failure && !deletion && <p className="feedback failure" role="alert">{failure}</p>}
+    {canWrite && lookup && <ProductGraphqlLookup key={lookup.revision} id={lookup.id} token={token} />}
     <ResourceFeedback resource={categories} label="Chargement des catégories" />
     {"data" in categories.state && categoryNames.length === 0 && <Empty>Aucune catégorie.</Empty>}
     <ResourceFeedback resource={products} label="Chargement du catalogue" />
@@ -123,7 +124,7 @@ export function CatalogTab({ token }: { token: string }) {
             {canWrite && <th scope="col">Actions</th>}
           </tr></thead>
           <tbody>{visible.map((product) => <tr key={product.id}>
-            <th scope="row">{product.title}</th><td>{product.category}</td><td><code>{product.sku ?? "—"}</code></td>
+            <th scope="row">{product.title}</th><td>{categoryLabel(product.category)}</td><td><code>{product.sku ?? "—"}</code></td>
             <td className="internal-number">{product.price ? formatAmount(product.price.amount) : "—"}</td>
             <td><Stock availability={product.availability ?? (product.in_stock == null
               ? null : product.in_stock ? "available" : "out_of_stock")} /></td>
@@ -173,9 +174,10 @@ export function CatalogTab({ token }: { token: string }) {
       </div>
     </Dialog>}
     {canWrite && editor && <ProductForm token={token} product={editor.product} categories={categoryNames}
-      onClose={() => setEditor(undefined)} onSaved={(saved) => {
+      onClose={() => setEditor(undefined)} onSaved={(saved, id) => {
         setEditor(undefined);
         setMessage(saved);
+        setLookup((previous) => ({ id, revision: (previous?.revision ?? 0) + 1 }));
         products.refresh();
       }} />}
   </>;

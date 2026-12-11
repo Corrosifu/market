@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from market_common import configure_logging, configure_uvicorn_logging, health_router
+from market_common.telemetry import configure_telemetry
 from pymongo.monitoring import CommandListener
 
 from market_catalog.adapters.inventory import InventoryClient
@@ -68,6 +69,7 @@ def create_app(settings: CatalogSettings | None = None, *,
             yield
 
     app = FastAPI(title="Market catalog", version="0.1.0", lifespan=lifespan)
+    configure_telemetry(app, settings.service_name)
     app.state.inventory = InventoryClient(settings.inventory_url)
     app.state.low_stock_threshold = settings.low_stock_threshold
     app.add_exception_handler(CatalogError, _catalog_error)

@@ -201,16 +201,17 @@
                 {
                   "type": "string",
                   "minLength": 1,
+                  "maxLength": 3249,
                   "pattern": "^[^\\u0000]+$"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "SKU séparés par des virgules",
+              "description": "Au plus 50 SKU séparés par des virgules, 64 caractères maximum par SKU",
               "title": "Skus"
             },
-            "description": "SKU séparés par des virgules"
+            "description": "Au plus 50 SKU séparés par des virgules, 64 caractères maximum par SKU"
           },
           {
             "name": "x-user-id",
@@ -287,6 +288,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
+              "maxLength": 64,
               "pattern": "^[^\\u0000]+$",
               "title": "Sku"
             }
@@ -367,6 +369,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
+              "maxLength": 64,
               "pattern": "^[^\\u0000]+$",
               "title": "Sku"
             }
@@ -454,6 +457,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
+              "maxLength": 64,
               "pattern": "^[^\\u0000]+$",
               "title": "Sku"
             }
@@ -540,6 +544,7 @@
         "properties": {
           "sku": {
             "type": "string",
+            "maxLength": 64,
             "minLength": 1,
             "title": "Sku"
           },
@@ -569,6 +574,7 @@
               "$ref": "#/components/schemas/ReservationLine"
             },
             "type": "array",
+            "maxItems": 50,
             "minItems": 1,
             "title": "Lines"
           }
@@ -609,6 +615,7 @@
         "properties": {
           "sku": {
             "type": "string",
+            "maxLength": 64,
             "minLength": 1,
             "title": "Sku"
           },

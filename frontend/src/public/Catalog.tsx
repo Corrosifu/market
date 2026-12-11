@@ -1,27 +1,30 @@
 import { useState } from "react";
 import { getCategories, getProducts, type Product } from "../api/catalog";
-import { formatAmount } from "../api/format";
+import { Price } from "../components/Price";
 import { useAnnouncement } from "../app/announcements";
+import { categoryLabel } from "../app/labels";
+import { queryParam, useRoute } from "../app/navigation";
 import { useResource } from "../app/resource";
 import { useSession } from "../app/session";
 import { Empty, Failure, Loading, Stock } from "../components/Feedback";
 import { ProductPhoto } from "../components/ProductPhoto";
-import { SearchIcon } from "../components/Visuals";
 
 const PAGE_SIZE = 20;
 const MAX_PRODUCTS = 50;
 
-export function categoryName(category: string) {
-  return category.replaceAll("_", " ");
-}
+export const categoryName = categoryLabel;
 
 export function Catalog() {
   const { session } = useSession();
   const token = session?.token;
-  const [draft, setDraft] = useState("");
-  const [q, setQ] = useState("");
-  const [category, setCategory] = useState("");
-  const [first, setFirst] = useState(PAGE_SIZE);
+  const { path } = useRoute();
+  const q = queryParam(path, "q");
+  const category = queryParam(path, "categorie");
+  // Le nombre de produits affichés repart de la première page dès que la recherche ou la catégorie change.
+  const filterKey = JSON.stringify([q, category]);
+  const [shown, setShown] = useState({ key: filterKey, first: PAGE_SIZE });
+  const first = shown.key === filterKey ? shown.first : PAGE_SIZE;
+  const setFirst = (count: number) => setShown({ key: filterKey, first: count });
   const categories = useResource(token ?? "", (signal) => getCategories({ token, signal }));
   const products = useResource(JSON.stringify([token, category, q, first]), async (signal) => ({
     ...await getProducts({ first, category, q }, { token, signal }), first,
@@ -32,11 +35,22 @@ export function Catalog() {
   const results = `${count} produit${count > 1 ? "s" : ""} affiché${count > 1 ? "s" : ""}`;
   useAnnouncement(products.state.kind === "ready" && !products.updating ? results : undefined);
 
-  return <>
+  return <div className="storefront">
+    <nav className="category-nav" aria-label="Catégories">
+      <h2 className="category-nav-title">Catégories</h2>
+      <ul>
+        <li><a href={`#/${q ? `?q=${encodeURIComponent(q)}` : ""}`} aria-current={category ? undefined : "true"}>Toutes les catégories</a></li>
+        {(category && !categoryItems.includes(category) ? [category, ...categoryItems] : categoryItems).map((item) => <li key={item}>
+          <a href={`#/?${new URLSearchParams({ ...(q ? { q } : {}), categorie: item })}`}
+            aria-current={item === category ? "true" : undefined}>{categoryName(item)}</a>
+        </li>)}
+      </ul>
+    </nav>
+    <div className="storefront-main">
     <section className="hero">
       <svg className="hero-mark" viewBox="0 0 300 240" aria-hidden="true" focusable="false">
         <g transform="rotate(-8 185 120)">
-          <circle cx={185} cy={120} r={64} /><path d="M185 18v204" />
+          <circle cx={185} cy={120} r={64} pathLength={1} /><path d="M185 18v204" pathLength={1} />
         </g>
       </svg>
       <div className="hero-copy">
@@ -50,33 +64,6 @@ export function Catalog() {
         <button className="button" type="button" onClick={() => { products.refresh(); categories.refresh(); }}>
           Actualiser
         </button>
-      </div>
-      <div className="catalog-tools">
-        <form className="search" role="search" onSubmit={(event) => {
-          event.preventDefault();
-          setFirst(PAGE_SIZE);
-          setQ(draft.trim());
-        }}>
-          <label className="visually-hidden" htmlFor="search-products">Rechercher un produit</label>
-          <div className="search-field">
-            <SearchIcon />
-            <input id="search-products" type="search" name="q" maxLength={100}
-              placeholder="Rechercher un produit…" autoComplete="off" value={draft}
-              onChange={(event) => setDraft(event.currentTarget.value)} />
-          </div>
-          <button type="submit" className="button">Rechercher</button>
-        </form>
-        <div className="field category-filter">
-          <label htmlFor="category-filter">Catégorie</label>
-          <select id="category-filter" className="filter" value={category} onChange={(event) => {
-            setFirst(PAGE_SIZE);
-            setCategory(event.currentTarget.value);
-          }}>
-            <option value="">Toutes les catégories</option>
-            {category && !categoryItems.includes(category) && <option value={category}>{categoryName(category)}</option>}
-            {categoryItems.map((item) => <option key={item} value={item}>{categoryName(item)}</option>)}
-          </select>
-        </div>
       </div>
       {categories.state.kind === "loading" && <Loading label="Chargement des catégories" />}
       {categories.state.kind === "error" && <Failure error={categories.state.error} retry={categories.refresh} />}
@@ -97,7 +84,8 @@ export function Catalog() {
         {productItems.length === MAX_PRODUCTS && <p className="muted">Affinez la recherche pour voir d’autres produits.</p>}
       </> : <Empty>Aucun produit trouvé.</Empty>)}
     </section>
-  </>;
+    </div>
+  </div>;
 }
 
 function ProductCard({ product }: { product: Product }) {
@@ -107,7 +95,7 @@ function ProductCard({ product }: { product: Product }) {
       <p className="category">{categoryName(product.category)}</p>
       <h3><a href={`#/produits/${encodeURIComponent(product.id)}`}>{product.title}</a></h3>
       <div className="product-card-meta">
-        <span className="amount">{product.price ? formatAmount(product.price.amount) : "Prix indisponible"}</span>
+        <Price price={product.price} />
         <Stock availability={product.availability} />
       </div>
     </div>

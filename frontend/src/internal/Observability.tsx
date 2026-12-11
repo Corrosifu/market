@@ -3,6 +3,8 @@ import { useAnnouncement } from "../app/announcements";
 import { useResource } from "../app/resource";
 import { Empty } from "../components/Feedback";
 import { dashboard, type ServiceHealth } from "./api";
+import { DASHBOARD_LINKS } from "./observability-links";
+import { HubSaturation, SagaNotice, ServiceSummary, SparkTrend } from "./ObservabilityPanels";
 import { ResourceFeedback } from "./ResourceFeedback";
 import { useStaleAge, type SparkMeasurement, type StreamSample } from "./stream";
 
@@ -79,7 +81,20 @@ export function ObservabilityTab({ token, liveSample, staleAfterSeconds }: {
     return { items: data.items, spark: { progress: data.stream, receivedAt: performance.now() } };
   }, "services");
   const data = "data" in services.state ? services.state.data : undefined;
+  const linksTitle = useId();
   return <>
+    <section className="stack compact" aria-labelledby={linksTitle}>
+      <h3 id={linksTitle}>Tableaux de bord et traces</h3>
+      <p className="muted">S’ouvrent dans un nouvel onglet. Grafana et Jaeger demandent le profil Docker d’observabilité.</p>
+      <ul className="plain-list internal-dashboard-links">
+        {DASHBOARD_LINKS.map(({ label, description, href }) => <li key={href}>
+          <a className="panel text-link" href={href} target="_blank" rel="noopener noreferrer">
+            <strong>{label}<span className="visually-hidden"> (nouvel onglet)</span></strong>
+            <span className="muted">{description}</span>
+          </a>
+        </li>)}
+      </ul>
+    </section>
     <section className="stack compact">
       <div className="row">
         <h3 id={title}>Santé des services</h3>
@@ -87,12 +102,18 @@ export function ObservabilityTab({ token, liveSample, staleAfterSeconds }: {
           Actualiser la santé des services
         </button>}
       </div>
+      <p className="muted">Source : <code>/v1/dashboard/services</code></p>
       <ResourceFeedback resource={services} label="Chargement de la santé des services" />
+      {data && <ServiceSummary items={data.items} />}
       {data && <HealthTable items={data.items} title={title} />}
     </section>
     <section className="stack compact" aria-labelledby={sparkTitle}>
       <h3 id={sparkTitle}>Flux Spark</h3>
+      <p className="muted">Source : <code>/v1/dashboard/services</code> puis flux <code>/v1/dashboard/stream</code></p>
       <SparkStatus live={liveSample?.spark} rest={data?.spark} staleAfterSeconds={staleAfterSeconds} />
     </section>
+    <SparkTrend measurement={liveSample?.spark ?? data?.spark} />
+    <HubSaturation hubs={liveSample?.event.hubs} />
+    <SagaNotice />
   </>;
 }

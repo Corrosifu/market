@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { SearchForm } from "../components/SearchForm";
 import { ThemePicker } from "../components/ThemePicker";
 import { BrandMark } from "../components/Visuals";
 import { Catalog } from "../public/Catalog";
@@ -6,12 +7,43 @@ import { Cart } from "../public/Cart";
 import { Credits } from "../public/Credits";
 import { Login } from "../public/Login";
 import { OrderPage, Orders } from "../public/Orders";
+import { BestSellers } from "../public/BestSellers";
+import { Deals } from "../public/Deals";
 import { ProductPage } from "../public/Product";
 import { Announcements, useAnnounce } from "./announcements";
 import { useCart } from "./cart";
 import { InternalPage } from "./Internal";
 import { navigate, useRoute } from "./navigation";
 import { useSession } from "./session";
+
+/** Page d'information statique : aucun formulaire ni envoi, rien n'est collecté. */
+function Contact() {
+  return <section className="panel stack">
+    <h1>Contactez-nous</h1>
+    <p>Market (phileas) est un projet de fin d'études réalisé par une équipe de deux étudiants du Mastère Spécialisé Data et Generative AI Engineering à l'EFREI : une plateforme data e-commerce étendue en marketplace avec livraison.</p>
+    <p className="muted">Cette boutique est une démonstration : il n'y a pas de service client ni de formulaire de contact. Pour toute question sur le projet, adressez-vous à l'équipe pendant la soutenance.</p>
+    <section className="stack" aria-labelledby="contact-mockups">
+      <h2 id="contact-mockups">Contacts (maquette)</h2>
+      <p className="muted">Coordonnées fictives, affichées pour montrer la mise en page. Elles seront remplacées par celles de l'équipe.</p>
+      <ul className="contact-cards">
+        {CONTACT_MOCKUPS.map((c) => <li key={c.role} className="contact-card">
+          <span className="contact-avatar" aria-hidden="true">{c.initials}</span>
+          <div>
+            <strong>{c.name}</strong>
+            <p className="muted">{c.role}</p>
+            <p>{c.email}</p>
+          </div>
+        </li>)}
+      </ul>
+    </section>
+    <a className="text-link" href="#/">Retour au catalogue</a>
+  </section>;
+}
+
+const CONTACT_MOCKUPS = [
+  { initials: "PN", name: "Prénom Nom", role: "Développement et données", email: "prenom.nom@exemple.test" },
+  { initials: "PN", name: "Prénom Nom", role: "Plateforme et observabilité", email: "prenom.nom@exemple.test" },
+];
 
 export function App() {
   return <div className="site"><Announcements><AppContent /></Announcements></div>;
@@ -92,6 +124,9 @@ function AppContent() {
       case "order": return !session ? login(path) : <OrderPage key={session.subject}
         id={route.id} token={session.token} onExpired={expireSession} back={customer ? "#/commandes" : "#/"} />;
       case "internal": return !session ? login(path) : <InternalPage />;
+      case "bestsellers": return <BestSellers />;
+      case "deals": return <Deals />;
+      case "contact": return <Contact />;
       default: return <section className="panel stack">
         <h1>Page introuvable</h1><a className="text-link" href="#/">Retour au catalogue</a>
       </section>;
@@ -106,11 +141,7 @@ function AppContent() {
     <header className="site-header">
       <div className="shell header-layout">
         <a className="brand" href="#/"><BrandMark /><span>phileas</span></a>
-        <nav className="site-nav" aria-label="Navigation principale">
-          <a href="#/" aria-current={route.page === "catalog" ? "page" : undefined}>Catalogue</a>
-          {customer && <a href="#/commandes" aria-current={route.page === "orders" ? "page" : undefined}>Mes commandes</a>}
-          {session && !customer && <a href="#/interne" aria-current={route.page === "internal" ? "page" : undefined}>Espace interne</a>}
-        </nav>
+        <SearchForm />
         <ThemePicker />
         <div className="header-actions">
           {session ? <button className="button account-link" type="button" onClick={() => {
@@ -124,6 +155,18 @@ function AppContent() {
           </a>
         </div>
       </div>
+      <div className="nav-bar"><div className="shell nav-bar-layout">
+        <nav className="site-nav" aria-label="Navigation principale">
+          <a href="#/" aria-current={route.page === "catalog" ? "page" : undefined}>Catalogue</a>
+          {session && !customer
+            ? <a href="#/interne" aria-current={route.page === "internal" ? "page" : undefined}>Espace interne</a>
+            : <a href="#/commandes" aria-current={route.page === "orders" || route.page === "order" ? "page" : undefined}>
+              {customer ? "Mes commandes" : "Suivre une commande"}</a>}
+          <a href="#/meilleures-ventes" aria-current={route.page === "bestsellers" ? "page" : undefined}>Meilleures ventes</a>
+          <a href="#/promotions" aria-current={route.page === "deals" ? "page" : undefined}>Promotions</a>
+          <a href="#/contact" aria-current={route.page === "contact" ? "page" : undefined}>Contactez-nous</a>
+        </nav>
+      </div></div>
     </header>
     <main id="main-content" tabIndex={-1} ref={main} className="shell site-main">{content()}</main>
     <footer className="site-footer"><div className="shell">

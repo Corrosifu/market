@@ -561,3 +561,87 @@ async def test_duplicate_shipment_ids_cannot_confirm_a_multi_seller_order():
     assert result.code == 503 and result.body["status"] == "PENDING"
     assert database.sagas[result.body["id"]].step == Step.SHIPPING and not database.outbox
     assert inventory.calls == ["reserve", "confirm"] and len(payment.calls) == 1
+
+
+# --- Promotions (ADR 0016) : le prix payé est le prix effectif du catalogue au moment de la création ---
+
+
+class RecordingPayment(Payment):
+    """Garde le montant réellement présenté au paiement."""
+
+    def __init__(self, *outcomes):
+        super().__init__(*outcomes)
+        self.amounts = []
+
+    async def pay(self, saga):
+        self.amounts.append(saga.total)
+        return await super().pay(saga)
+
+
+def promo_item(sku, amount, list_amount=None, percent=None, ends_at=None):
+    return {"sku": sku, "title": sku, "amount": amount, "currency": "GBP", "list_amount": list_amount,
+            "discount_percent": percent, "promotion_ends_at": ends_at}
+
+
+def http_catalog_service(responses, payment):
+    """Service d'`order` branché sur un vrai `HttpCatalog` dont les réponses successives sont `responses`."""
+    queue = list(responses)
+
+    async def respond(request):
+        return httpx.Response(200, json={"items": queue.pop(0)})
+
+    settings = Settings.model_validate({"ORDERS_DB_PASSWORD": "unit-only", "retry_backoff_seconds": 0})
+    client = httpx.AsyncClient(transport=httpx.MockTransport(respond))
+    catalog = HttpCatalog(Dependency("catalog", str(settings.catalog_url), 1, client, settings))
+    database = MemoryOrders()
+    return OrderService(database, Inventory(), payment, Decimal("10.00"), 60, catalog=catalog), database, client
+
+
+@pytest.mark.anyio
+async def test_paid_amount_is_the_discounted_amount_displayed_by_the_catalog():
+    # Affiché : 8.00 (au lieu de 10.00, remise de 20 %) et 4.50 (au lieu de 4.50, sans remise).
+    shown = [promo_item("a", "8.00", "10.00", 20, "2026-12-31T00:00:00Z"), promo_item("b", "4.50")]
+    payment = RecordingPayment(PaymentOutcome.CAPTURED)
+    app, database, client = http_catalog_service([shown], payment)
+    async with client:
+        result = await app.create("client", "key", (Line("a", 3), Line("b", 2)), False)
+
+    assert result.code == 201
+    order, = database.sagas.values()
+    displayed_total = Decimal("8.00") * 3 + Decimal("4.50") * 2
+    assert displayed_total == Decimal("33.00")
+    assert order.total == displayed_total
+    assert payment.amounts == [displayed_total]  # le montant payé n'est pas celui du prix catalogue (39.00)
+    assert {line.sku: line.unit_price_gbp for line in order.lines} == {"a": Decimal("8.00"), "b": Decimal("4.50")}
+
+
+@pytest.mark.anyio
+async def test_expired_promotion_between_display_and_order_charges_the_price_at_creation():
+    # Le client a vu 8.00 ; la remise a expiré avant la création : le catalogue renvoie alors 10.00.
+    # Limite documentée (ADR 0016) : le client paie le prix du moment de la création, pas celui qu'il a vu.
+    seen_by_customer = Decimal("8.00")
+    at_creation = [promo_item("a", "10.00")]
+    payment = RecordingPayment(PaymentOutcome.CAPTURED)
+    app, database, client = http_catalog_service([at_creation], payment)
+    async with client:
+        result = await app.create("client", "key", (Line("a", 1),), False)
+
+    assert result.code == 201
+    order, = database.sagas.values()
+    assert order.total == Decimal("10.00") != seen_by_customer
+    assert payment.amounts == [Decimal("10.00")]
+    assert order.lines[0].unit_price_gbp == Decimal("10.00")
+
+
+@pytest.mark.anyio
+async def test_replay_after_promotion_expiry_keeps_the_price_paid_at_creation():
+    payment = RecordingPayment(PaymentOutcome.CAPTURED)
+    app, database, client = http_catalog_service([[promo_item("a", "8.00", "10.00", 20, "2026-12-31T00:00:00Z")]],
+                                                 payment)
+    async with client:
+        first = await app.create("client", "key", (Line("a", 1),), False)
+        replay = await app.create("client", "key", (Line("a", 1),), False)  # aucune seconde lecture du catalogue
+
+    assert replay == first
+    assert payment.amounts == [Decimal("8.00")]
+    assert next(iter(database.sagas.values())).total == Decimal("8.00")

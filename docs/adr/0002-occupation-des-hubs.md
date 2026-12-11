@@ -1,7 +1,15 @@
 # 0002. Places tenues dans les hubs
 
 - Statut : proposée ; hypothèse de modèle à valider.
-- Date : 2026-11-24.
+- Date : 2026-11-24
+
+## Contexte
+
+Le service de livraison doit décider si un hub peut prendre en charge une
+expédition et garantir la disponibilité de sa place entre deux tentatives.
+Le suivi de la saturation répond à une autre question : combien de colis sont
+physiquement présents selon les événements du transporteur ? Les deux mesures
+évoluent à des moments différents du parcours.
 
 ## Décision
 
@@ -16,9 +24,8 @@ pour la traçabilité, mais ne contribue plus à l'occupation.
 Ce compteur est distinct de la présence physique du paquet : ses événements
 portent `occupancy_delta=+1` à l'entrée et `-1` à la sortie du hub. Delivery
 conserve ces valeurs dans l'historique sans les appliquer à ses places tenues.
-L'affectation S3 repose sur les places tenues ; la détection de saturation S4
-repose sur la présence physique. S4 nommera explicitement la grandeur portant
-`SATURATED` à son ouverture.
+L'affectation repose sur les places tenues. La détection calcule la
+présence physique et peut faire passer le hub à `SATURATED` selon l'[ADR 0003](0003-saturation-des-hubs.md).
 
 ## Affectation et atomicité
 
@@ -35,7 +42,7 @@ capacité et PostgreSQL réévalue le candidat après attente. Ce choix privilé
 l'utilisation des places disponibles ; il peut augmenter la latence sous
 contention. `SKIP LOCKED` est écarté car il créait des expéditions sans hub alors
 qu'un hub verrouillé avait encore des places. Si aucun hub n'a de place,
-l'expédition reste sans hub ; une affectation ultérieure relève de S4.
+l'expédition reste sans hub ; une affectation ultérieure relève de la détection de saturation (ADR 0003).
 
 L'affectation explicite utilise aussi `UPDATE ... SET occupied = occupied + 1
 WHERE hub_id = :h AND occupied < capacity`. La place manuelle ou le rattachement
@@ -85,7 +92,19 @@ chaîne. `UNKNOWN_SHIPMENT` est aussi définitif : un message reçu avant la
 création de l'expédition reste perdu, même si celle-ci existe lors du rejeu.
 L'historique accepté se lit par date métier, puis par ordre d'application.
 
-## Alternatives écartées et limites
+## Conséquences
+
+Une expédition garde sa capacité entre les tentatives et peut revenir au hub
+sans prendre une seconde place. L'affectation peut refuser un hub qui a encore
+de la place physique quand toutes ses places sont réservées. À l'inverse,
+le statut `SATURATED` empêche d'utiliser les places encore réservables.
+
+Les transactions empêchent de dépasser la capacité sous concurrence, au prix
+d'une attente possible sur le verrou. En maintenance, les expéditions ouvertes
+et les places manuelles permettent de reconstruire le compteur et de détecter
+un écart avec la capacité déclarée.
+
+## Alternatives écartées à citer à l'oral
 
 Compter uniquement la présence physique laisserait d'autres expéditions prendre
 la place entre une sortie pour livraison et une nouvelle tentative : son retour
@@ -94,6 +113,6 @@ d'une occupation réservée plus élevée que la présence physique.
 
 Un tampon de réordonnancement et une reprise des événements inconnus offriraient
 une meilleure convergence avec le transporteur, mais changeraient la politique
-de rejet et demanderaient une borne d'attente. Ils sont écartés en S3 ; aucun
+de rejet et demanderaient une borne d'attente. Ils sont écartés ; aucun
 délai métier n'est inventé. Le calcul d'occupation par fenêtre, la saturation et
 le report vers un voisin restent hors périmètre de cette étape.

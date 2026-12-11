@@ -9,6 +9,22 @@ from .test_api import client_for
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
 
+def test_shipment_delays_return_at_most_the_hundred_oldest_rows(repository):
+    client = client_for(repository)
+    client.app.state.service = DeliveryService(repository, clock=lambda: NOW)
+    for index in range(100, -1, -1):
+        created_at = NOW - timedelta(hours=4) + timedelta(seconds=index)
+        name = f"shipment-{index:03d}"
+        repository.shipments[name] = Shipment(name, name, "customer", "seller", Status.CREATED, None, created_at, NOW)
+
+    headers = {"X-User-Id": "staff", "X-User-Role": "analyst"}
+    result = client.get("/v1/shipments/delays", headers=headers)
+    assert result.status_code == 200
+    assert [row["shipment_id"] for row in result.json()["items"]] == [
+        f"shipment-{index:03d}" for index in range(100)
+    ]
+
+
 def test_shipment_delays_use_latest_event_and_floor_elapsed_minutes(repository):
     client = client_for(repository)
     threshold = Settings.model_validate({"DELIVERY_DB_PASSWORD": "test", "SHIPMENT_DELAY_MINUTES": 30})

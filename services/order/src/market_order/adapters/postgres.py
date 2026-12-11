@@ -20,6 +20,7 @@ from market_order.domain.models import (
     event,
     fingerprint,
 )
+from prometheus_client import CollectorRegistry, Counter
 from sqlalchemy import RowMapping, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -29,9 +30,30 @@ def _line_view(sku: str, quantity: int, price: Decimal | None) -> dict[str, obje
 
 
 class PostgresOrders:
-    def __init__(self, engine: AsyncEngine, summary_settings: SummarySettings | None = None) -> None:
+    def __init__(
+        self, engine: AsyncEngine, summary_settings: SummarySettings | None = None, *,
+        metrics_registry: CollectorRegistry | None = None,
+    ) -> None:
         self.engine = engine
         self.summary_settings = summary_settings or SummarySettings()
+
+        self._states = self._compensations = None
+        if metrics_registry is not None:
+            self._states = Counter(
+                "market_saga_orders_total", "Entrées dans les étapes de la saga.",
+                ("state",), registry=metrics_registry,
+            )
+            self._compensations = Counter(
+                "market_saga_compensations_total", "Compensations déclenchées.",
+                ("reason",), registry=metrics_registry,
+            )
+
+    def _record_transition(self, step: Step, reason: Reason | None = None) -> None:
+        if self._states is not None:
+            self._states.labels(step.value).inc()
+        if step == Step.RELEASING and reason is not None and self._compensations is not None:
+            label = "payment_failed" if reason == Reason.PAYMENT_DECLINED else reason.value.lower()
+            self._compensations.labels(label).inc()
 
     async def replay(self, customer_id: str, key: str, lines: tuple[Line, ...]) -> Reply | None:
         async with self.engine.connect() as connection:
@@ -104,36 +126,45 @@ class PostgresOrders:
                 VALUES (:id, :at, 'RESERVING', :owner, :simulate)"""),
                 {"id": saga.order_id, "at": saga.ordered_at, "owner": saga.owner, "simulate": simulate_failure},
             )
+        self._record_transition(Step.RESERVING)
         return saga
 
     async def checkpoint(self, saga: Saga, step: Step, reason: Reason | None = None, code: int | None = None) -> None:
+        parameters = {
+            "step": step.value,
+            "reason": reason.value if reason else None,
+            "code": code,
+            "id": saga.order_id,
+            "owner": saga.owner,
+        }
         async with self.engine.begin() as connection:
-            row = (
-                (
-                    await connection.execute(
-                        text("""UPDATE orders.saga_instances
+            transition = await connection.execute(
+                text("""UPDATE orders.saga_instances
                 SET step = :step, reason = :reason, response_code = :code, updated_at = clock_timestamp()
-                WHERE order_id = :id AND owner = :owner AND step <> 'DONE' RETURNING order_id"""),
-                        {
-                            "step": step.value,
-                            "reason": reason.value if reason else None,
-                            "code": code,
-                            "id": saga.order_id,
-                            "owner": saga.owner,
-                        },
-                    )
-                )
-                .mappings()
-                .first()
+                WHERE order_id = :id AND owner = :owner AND step <> 'DONE' AND step <> :step
+                RETURNING order_id"""),
+                parameters,
             )
-            if row is None:
-                raise OwnershipLost(saga.order_id)
+            changed = transition.mappings().first() is not None
+            if not changed:
+                heartbeat = await connection.execute(
+                    text("""UPDATE orders.saga_instances
+                    SET reason = :reason, response_code = :code, updated_at = clock_timestamp()
+                    WHERE order_id = :id AND owner = :owner AND step <> 'DONE' AND step = :step
+                    RETURNING order_id"""),
+                    parameters,
+                )
+                if heartbeat.mappings().first() is None:
+                    raise OwnershipLost(saga.order_id)
             if step == Step.RESERVED:
                 for line in saga.lines:
                     await connection.execute(
                         text("UPDATE orders.order_lines SET seller_id = :seller WHERE order_id = :id AND sku = :sku"),
                         {"seller": line.seller_id, "id": saga.order_id, "sku": line.sku},
                     )
+        # Le checkpoint peut seulement rafraîchir la date lors d'une reprise.
+        if changed:
+            self._record_transition(step, reason)
         saga.step, saga.reason, saga.response_code = step, reason, code
 
     async def remember(self, saga: Saga, reply: Reply) -> None:
@@ -201,6 +232,7 @@ class PostgresOrders:
                 {"event_id": envelope["event_id"], "id": saga.order_id, "payload": json.dumps(envelope)},
             )
             await self._remember(connection, saga, reply)
+        self._record_transition(Step.DONE)
         saga.step = Step.DONE
 
     async def get(
@@ -338,6 +370,31 @@ class PostgresOrders:
         row["revenue_gbp"] = format(row["revenue_gbp"], ".2f")
         row["sales_window_hours"] = settings.order_summary_sales_window_hours
         return row
+
+    async def best_sellers(self, limit: int, days: int) -> list[tuple[str, int]]:
+        """Unités confirmées par SKU. La fenêtre se termine à la dernière commande confirmée (pas à « maintenant ») :
+        un jeu synthétique ancien reste classable. La date d'ancrage reste interne, jamais renvoyée.
+        Lecture seule : ni client ni vendeur n'est sélectionné."""
+        async with self.engine.connect() as connection:
+            result = await connection.execute(
+                text("""WITH anchor AS (
+                    SELECT max(ordered_at) AS at FROM orders.orders WHERE status = 'CONFIRMED'
+                ), ranked AS (
+                    SELECT l.sku, CAST(sum(l.quantity) AS bigint) AS units
+                    FROM orders.orders o CROSS JOIN anchor a
+                    JOIN orders.order_lines l ON l.order_id = o.id
+                    WHERE o.status = 'CONFIRMED'
+                      AND o.ordered_at > a.at - make_interval(days => CAST(:days AS integer))
+                      AND o.ordered_at <= a.at
+                    GROUP BY l.sku
+                    ORDER BY units DESC, l.sku ASC
+                    LIMIT CAST(:limit AS integer)
+                )
+                SELECT sku, units FROM ranked ORDER BY units DESC, sku ASC"""),
+                {"limit": limit, "days": days},
+            )
+            rows = result.mappings().all()
+        return [(str(row["sku"]), int(row["units"])) for row in rows]
 
     async def _lines(self, connection: AsyncConnection, order_id: str) -> tuple[Line, ...]:
         rows = (

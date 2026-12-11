@@ -7,9 +7,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 DEFAULT_SHIPMENT_DELAY_MINUTES = 120
 
 
-class Settings(BaseServiceSettings):
-    model_config = SettingsConfigDict(hide_input_in_errors=True)
+class ServiceSettings(BaseServiceSettings):
     service_name: str = "delivery"
+
+
+class Settings(ServiceSettings):
+    model_config = SettingsConfigDict(hide_input_in_errors=True)
     postgres_host: str = "postgres"
     postgres_port: int = Field(default=5432, ge=1, le=65535)
     postgres_db: str = "market"

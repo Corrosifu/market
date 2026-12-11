@@ -8,6 +8,16 @@ export interface ProductImage {
   height: number;
 }
 
+export interface ProductPrice {
+  /** Prix effectif à payer (remisé si une remise est en cours). */
+  amount: string;
+  currency: string;
+  /** Prix catalogue barré ; null sans remise en cours. */
+  list_amount?: string | null;
+  discount_percent?: number | null;
+  promotion_ends_at?: string | null;
+}
+
 export interface Product {
   id: string;
   title: string;
@@ -16,7 +26,7 @@ export interface Product {
   description: string | null;
   attributes: Record<string, unknown>;
   sku: string | null;
-  price: { amount: string; currency: string } | null;
+  price: ProductPrice | null;
   status: "active" | "inactive";
   in_stock: boolean | null;
   availability: Availability | null;

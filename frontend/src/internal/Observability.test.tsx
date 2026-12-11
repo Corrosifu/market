@@ -83,3 +83,45 @@ it("vieillit la mesure REST au seuil de la dernière trame, même après la pert
   expect(spark.getByText("Mesure périmée")).toBeVisible();
   expect(spark.getByText(/14 s/)).toBeVisible();
 });
+
+it("propose les liens Grafana et Jaeger dans un nouvel onglet", async () => {
+  await openObservability(() => Response.json({ items: [], stream: { age_seconds: null } }));
+  const links = within(screen.getByRole("region", { name: "Tableaux de bord et traces" }));
+  expect(links.getByRole("link", { name: /Kafka et streaming/ })).toHaveAttribute("href", "http://localhost:3000/d/market-kafka-streaming");
+  expect(links.getByRole("link", { name: /Saga et passerelle/ })).toHaveAttribute("href", "http://localhost:3000/d/market-saga-passerelle");
+  expect(links.getByRole("link", { name: /Services/ })).toHaveAttribute("href", "http://localhost:3000/d/market-services");
+  const jaeger = links.getByRole("link", { name: /Jaeger/ });
+  expect(jaeger).toHaveAttribute("href", "http://localhost:16686");
+  for (const link of links.getAllByRole("link")) {
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", expect.stringContaining("noopener"));
+  }
+});
+
+it("affiche des états vides honnêtes tant qu'aucune mesure n'est reçue, et la saga renvoie à Grafana", async () => {
+  await openObservability(() => Response.json({ items: [], stream: { age_seconds: null } }));
+  expect(await screen.findByText(/Aucune mesure reçue pour l’instant/)).toBeVisible();
+  expect(screen.getByText("Aucune mesure temps réel de hub reçue pour l’instant.")).toBeVisible();
+  const saga = within(screen.getByRole("region", { name: "Saga et passerelle" }));
+  expect(saga.getByText(/n’expose pas l’état de la saga/)).toBeVisible();
+  expect(saga.getByRole("link", { name: /Ouvrir le tableau Grafana/ })).toHaveAttribute("href", expect.stringContaining("market-saga-passerelle"));
+});
+
+it("résume les services, trace la tendance Spark depuis la trame SSE et montre la saturation des hubs", async () => {
+  const { stream } = await openObservability(() => Response.json({
+    items: [{ name: "auth", status: "ok", latency_ms: 20 }, { name: "delivery", status: "down", latency_ms: null }],
+    stream: { age_seconds: null },
+  }));
+  expect(await screen.findByLabelText("Synthèse de la santé des services")).toHaveTextContent(/1 opérationnel.*0 dégradé.*1 indisponible/);
+  await act(async () => stream.report({ stream: { age_seconds: 1, kafka_lag: 5, input_rows_per_second: 2 } }));
+  await act(async () => stream.report({ stream: { age_seconds: 1, kafka_lag: 9, input_rows_per_second: 4 } }));
+  expect(await screen.findByRole("img", { name: "Lag Kafka : de 5 à 9" })).toBeVisible();
+  expect(screen.getByRole("img", { name: "Débit d’entrée : de 2 à 4" })).toBeVisible();
+  await act(async () => stream.report({ hubs: [{
+    hub_id: "hub-nord", capacity: 100, held: 90, fill_percent: 90, status: "SATURATED",
+    live: { occupied: 90, capacity: 100, occupancy_percent: 90, saturated: true, window_end: "2026-12-11T10:00:00Z", age_seconds: 2 },
+  }] }));
+  const hubs = within(screen.getByRole("region", { name: "Saturation des hubs" }));
+  expect(hubs.getByText("hub-nord")).toBeVisible();
+  expect(hubs.getByText("Saturé")).toBeVisible();
+});

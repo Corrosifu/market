@@ -36,6 +36,7 @@ from market_catalog.domain.model import (
     Seller,
     UnknownProduct,
 )
+from market_catalog.domain.promotion import Promotion
 from market_catalog.settings import (
     DEFAULT_DATABASE,
     MONGO_SEARCH_MAX_TIME_MS,
@@ -53,6 +54,58 @@ PRODUCTS, OFFERS, SELLERS = "products", "offers", "sellers"
 DOCUMENT_VALIDATION_FAILURE = 121  # code d'erreur MongoDB d'un document refusé par le validateur
 
 logger = logging.getLogger(__name__)
+
+
+def _validation_document(value: object) -> Mapping[str, Any]:
+    return value if isinstance(value, Mapping) else {}
+
+
+def _validation_list(value: object) -> list[Any]:
+    return value if isinstance(value, list) else []
+
+
+def _product_validation_paths(error: OperationFailure) -> tuple[str, ...]:
+    """Ne reprend que les noms des champs publics de la branche de la catégorie du produit."""
+    err_info = _validation_document(_validation_document(error.details).get("errInfo"))
+    details = _validation_document(err_info.get("details"))
+    if details.get("operatorName") == "$or":
+        branches = [
+            _validation_document(entry).get("details")
+            for entry in _validation_list(details.get("clausesNotSatisfied"))
+        ]
+    else:
+        branches = [details]
+    for candidate in branches:
+        branch = _validation_document(candidate)
+        if branch.get("operatorName") == "$and":
+            clauses = _validation_list(branch.get("clausesNotSatisfied"))
+            # Les autres branches contiennent aussi le refus du prédicat sur la catégorie.
+            if len(clauses) != 1:
+                continue
+            branch = _validation_document(_validation_document(clauses[0]).get("details"))
+        if branch.get("operatorName") != "$jsonSchema":
+            continue
+        paths = []
+        for rule in _validation_list(branch.get("schemaRulesNotSatisfied")):
+            for entry in _validation_list(_validation_document(rule).get("propertiesNotSatisfied")):
+                property_error = _validation_document(entry)
+                name = property_error.get("propertyName")
+                if isinstance(name, str) and name in {"title", "category", "description"}:
+                    paths.append(name)
+                elif name == "attributes":
+                    for detail in _validation_list(property_error.get("details")):
+                        attribute_rule = _validation_document(detail)
+                        names = [
+                            _validation_document(item).get("propertyName")
+                            for item in _validation_list(attribute_rule.get("propertiesNotSatisfied"))
+                        ]
+                        names.extend(_validation_list(attribute_rule.get("missingProperties")))
+                        names.extend(_validation_list(attribute_rule.get("additionalProperties")))
+                        paths.extend(f"attributes.{attribute}" for attribute in names
+                                     if isinstance(attribute, str) and attribute)
+        if paths:
+            return tuple(dict.fromkeys(paths))
+    return ("attributes",)
 
 
 async def ensure_collections(db: AsyncDatabase[Document], schemas: CategorySchemas) -> None:
@@ -127,14 +180,28 @@ def _product_doc(product: Product) -> Document:
     return doc
 
 
+def _promotion(doc: object) -> Promotion | None:
+    if not isinstance(doc, Mapping):
+        return None
+    return Promotion(percent=doc["percent"], starts_at=doc["starts_at"], ends_at=doc["ends_at"])
+
+
+def _promotion_doc(promotion: Promotion) -> Document:
+    return {"percent": promotion.percent, "starts_at": promotion.starts_at, "ends_at": promotion.ends_at}
+
+
 def _offer(doc: Mapping[str, Any]) -> Offer:
     return Offer(id=doc["_id"], product_id=doc["product_id"], seller_id=doc["seller_id"],
-                 price_cents=doc["price_cents"], currency=doc["currency"], created_at=doc["created_at"])
+                 price_cents=doc["price_cents"], currency=doc["currency"], created_at=doc["created_at"],
+                 promotion=_promotion(doc.get("promotion")))
 
 
 def _offer_doc(offer: Offer) -> Document:
-    return {"_id": offer.id, "product_id": offer.product_id, "seller_id": offer.seller_id,
-            "price_cents": offer.price_cents, "currency": offer.currency, "created_at": offer.created_at}
+    doc: Document = {"_id": offer.id, "product_id": offer.product_id, "seller_id": offer.seller_id,
+                     "price_cents": offer.price_cents, "currency": offer.currency, "created_at": offer.created_at}
+    if offer.promotion is not None:
+        doc["promotion"] = _promotion_doc(offer.promotion)
+    return doc
 
 
 def _editable_product_filter(product_id: str) -> Document:
@@ -213,8 +280,10 @@ class MongoCatalog:
         except WriteError as err:
             if err.code == DOCUMENT_VALIDATION_FAILURE:
                 logger.info("produit refusé par le schéma de la catégorie %s", product.category)
-                raise ProductRejected(f"le produit ne respecte pas le schéma de la catégorie {product.category}") \
-                    from err
+                raise ProductRejected(
+                    f"le produit ne respecte pas le schéma de la catégorie {product.category}",
+                    paths=_product_validation_paths(err),
+                ) from err
             raise
 
     async def set_product_status(self, product_id: str, status: ProductStatus) -> None:
@@ -241,7 +310,9 @@ class MongoCatalog:
             raise InvalidRequest("document non encodable") from err
         except OperationFailure as err:
             if err.code == DOCUMENT_VALIDATION_FAILURE:
-                raise ProductRejected("le produit ne respecte pas le schéma de sa catégorie") from err
+                raise ProductRejected(
+                    "le produit ne respecte pas le schéma de sa catégorie", paths=_product_validation_paths(err),
+                ) from err
             raise
         if doc is None:
             raise UnknownProduct("produit inconnu")
@@ -259,6 +330,17 @@ class MongoCatalog:
             }},
             sort=[("_id", ASCENDING)], upsert=True,
         )
+
+    async def set_gbp_promotion(self, product_id: str, promotion: Promotion | None) -> bool:
+        """Pose ou retire la remise de l'offre GBP affichée (la première par `_id`, comme `offers_by_product_ids`).
+        Faux si le produit n'a pas d'offre GBP."""
+        changes: Document = {"$unset": {"promotion": ""}} if promotion is None \
+            else {"$set": {"promotion": _promotion_doc(promotion)}}
+        offer = await self._db[OFFERS].find_one_and_update(
+            {"product_id": str(product_id), "currency": "GBP"}, changes, sort=[("_id", ASCENDING)],
+            projection={"_id": 1},
+        )
+        return offer is not None
 
     async def delete_product(self, product_id: str) -> None:
         await self._db[PRODUCTS].delete_one({"_id": product_id})

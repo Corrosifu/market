@@ -99,6 +99,7 @@ class Sources:
                 assert len(skus) <= 50
                 body = {"items": [{"sku": "LIMIT", "title": "Cahier"}] if "LIMIT" in skus else []}
             case "/readyz":
+                self.calls[f"/readyz:{request.hostname}"] += 1
                 if request.hostname == "delivery":
                     raise OSError("livraison indisponible")
                 status = 503 if request.hostname == "auth" else 200
@@ -294,13 +295,18 @@ def test_orders_pseudonymize_customer_and_combine_statuses(dashboard: tuple[Test
     assert "client-prive" not in response.text and "customer_id" not in response.text
 
 
-def test_order_source_without_customer_id_returns_503(dashboard: tuple[TestClient, Sources]) -> None:
+def test_order_source_without_customer_id_returns_generic_503(
+    dashboard: tuple[TestClient, Sources], caplog: pytest.LogCaptureFixture,
+) -> None:
     client, sources = dashboard
     sources.missing_customer = True
     response = client.get("/v1/dashboard/orders", headers=ANALYST)
     assert response.status_code == 503
     assert response.json()["code"] == "SOURCE_UNAVAILABLE"
+    assert response.json()["message"] == "Source indisponible"
     assert "customer_id" not in response.text and "client-prive" not in response.text
+    assert any(record.name == "market_dashboard_api.main" and "order" in record.getMessage()
+               for record in caplog.records)
 
 
 def test_orders_return_lines_with_stored_prices_and_batched_titles(dashboard: tuple[TestClient, Sources]) -> None:
@@ -517,6 +523,26 @@ def test_services_report_real_health(dashboard: tuple[TestClient, Sources]) -> N
     assert services["auth"]["status"] == "degraded" and services["auth"]["latency_ms"] >= 0
     assert services["order"]["status"] == "ok" and services["order"]["latency_ms"] >= 0
     assert services["delivery"]["status"] == "down" and services["delivery"]["latency_ms"] is None
+
+
+def test_services_reuse_probes_until_configured_cache_expires(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DASHBOARD_SERVICES_CACHE_SECONDS", "2")
+    sources = Sources()
+    with dashboard_client(sources) as client:
+        first = client.get("/v1/dashboard/services", headers=ANALYST)
+        assert first.status_code == 200
+        assert sources.calls["/readyz:order"] == 1
+
+        sources.now = 1.99
+        cached = client.get("/v1/dashboard/services", headers=ADMIN)
+        assert cached.status_code == 200
+        assert cached.json() == first.json()
+        assert sources.calls["/readyz:order"] == 1
+
+        sources.now = 2
+        refreshed = client.get("/v1/dashboard/services", headers=ANALYST)
+        assert refreshed.status_code == 200
+        assert sources.calls["/readyz:order"] == 2
 
 
 @pytest.mark.parametrize("key", ["", TEST_KEY[:-1], "change-me" + TEST_KEY])

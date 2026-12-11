@@ -1,10 +1,11 @@
 import logging
 
+from prometheus_client import CollectorRegistry, start_http_server
 from pyspark.sql import DataFrame, SparkSession
 
 from market_streaming.kafka import Kafka
 from market_streaming.pipeline import start_query
-from market_streaming.progress import PULSE, ProgressListener
+from market_streaming.progress import PULSE, ProgressListener, ProgressMetrics
 from market_streaming.settings import Settings
 from market_streaming.store import BatchStore
 
@@ -25,7 +26,8 @@ def main() -> None:
         settings.connect, window_minutes=settings.window_minutes, threshold=settings.saturation_threshold,
     )
     kafka = Kafka(spark, settings.kafka_bootstrap_servers)
-    listener = ProgressListener(settings.connect)
+    registry = CollectorRegistry()
+    listener = ProgressListener(settings.connect, metrics=ProgressMetrics(registry))
 
     def consume(batch: DataFrame, batch_id: int) -> None:
         store.apply(batch)
@@ -34,6 +36,7 @@ def main() -> None:
     try:
         kafka.ensure_topics()
         store.publish_pending(kafka.publish)
+        start_http_server(9108, addr="0.0.0.0", registry=registry)  # noqa: S104 -- réseau Docker interne
         spark.streams.addListener(listener)
         query = start_query(
             kafka.read_shipments(settings.max_offsets_per_trigger),

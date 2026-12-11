@@ -3,7 +3,7 @@ name = "market-batch"
 version = "0.1.0"
 description = "Jobs Spark batch de Market : zones raw, staging, curated et consumption du lakehouse Delta"
 requires-python = ">=3.12"
-dependencies = ["pyspark==3.5.5", "delta-spark==3.3.2", "pyyaml>=6.0"]
+dependencies = ["pyspark==3.5.8", "delta-spark==3.3.2", "pyyaml>=6.0"]
 
 [build-system]
 requires = ["hatchling"]

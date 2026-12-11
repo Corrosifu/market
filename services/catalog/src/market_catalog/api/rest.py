@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Coroutine, Mapping
 from datetime import UTC, datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from fastapi.responses import Response
@@ -30,6 +30,7 @@ from market_catalog.application.products import (
     require_catalog_writer,
     update_product,
 )
+from market_catalog.application.promotions import PromotionRepository, clear_promotion, set_promotion
 from market_catalog.domain.model import (
     CATEGORY_PATTERN,
     MAX_INITIAL_STOCK,
@@ -39,6 +40,14 @@ from market_catalog.domain.model import (
     InvalidRequest,
     ProductStatus,
     check_attributes,
+)
+from market_catalog.domain.promotion import (
+    MAX_PROMOTION_PERCENT,
+    MIN_PROMOTION_PERCENT,
+    EffectivePrice,
+    Promotion,
+    effective_price,
+    is_active,
 )
 from market_catalog.settings import (
     DEFAULT_PAGE_SIZE,
@@ -80,15 +89,26 @@ class ProductIn(BaseModel):
 
 
 class PriceOut(BaseModel):
-    amount: str
+    amount: str = Field(description="Prix à payer en ce moment : remise comprise si une promotion est active.")
     currency: str
+    list_amount: str | None = Field(default=None, description="Prix catalogue, seulement pendant une promotion.")
+    discount_percent: int | None = Field(default=None, description="Remise en cours, en pourcentage.")
+    promotion_ends_at: datetime | None = Field(default=None, description="Fin (exclue) de la promotion en cours.")
+
+    @classmethod
+    def of(cls, price: EffectivePrice, currency: str) -> PriceOut:
+        return cls(amount=price.amount, currency=currency, list_amount=price.list_amount,
+                   discount_percent=price.percent, promotion_ends_at=price.ends_at)
 
 
 class PriceItemOut(BaseModel):
     sku: str
     title: str
-    amount: str
+    amount: str = Field(description="Prix à payer en ce moment : remise comprise si une promotion est active.")
     currency: Literal["GBP"]
+    list_amount: str | None = Field(default=None, description="Prix catalogue, seulement pendant une promotion.")
+    discount_percent: int | None = Field(default=None, description="Remise en cours, en pourcentage.")
+    promotion_ends_at: datetime | None = Field(default=None, description="Fin (exclue) de la promotion en cours.")
 
 
 class PriceBatchOut(BaseModel):
@@ -104,7 +124,7 @@ class ProductPatchIn(BaseModel):
     price_gbp: Annotated[str, Field(pattern=PRICE_GBP_PATTERN)] | SkipJsonSchema[None] = None
     attributes: dict[str, JsonValue] | SkipJsonSchema[None] = None
 
-    @field_validator("title", "category", "price_gbp", "attributes")
+    @field_validator("title", "category", "price_gbp", "attributes", mode="before")
     @classmethod
     def reject_null(cls, value: Any) -> Any:
         if value is None:
@@ -138,15 +158,36 @@ class ProductOut(BaseModel):
     images: list[ProductImageOut]
 
     @classmethod
-    def of(cls, view: ProductView) -> ProductOut:
+    def of(cls, view: ProductView, now: datetime) -> ProductOut:
         product, offer = view.product, view.offer
-        price = None if offer is None else PriceOut(amount=offer.amount, currency=offer.currency)
+        price = None if offer is None else PriceOut.of(effective_price(offer, now), offer.currency)
         return cls(id=product.id, title=product.title, category=product.category, seller_id=product.seller_id,
                    description=product.description, attributes=dict(product.attributes), sku=view.sku,
                    price=price, status=product.status,
                    in_stock=view.stock.in_stock, availability=view.stock.availability,
                    images=[ProductImageOut(url=product_image_url(image.key), width=image.width, height=image.height)
                            for image in product.images])
+
+
+class PromotionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    percent: int = Field(strict=True, ge=MIN_PROMOTION_PERCENT, le=MAX_PROMOTION_PERCENT,
+                         description="Remise en pourcentage du prix catalogue.")
+    starts_at: datetime = Field(description="Début inclus, avec fuseau horaire.")
+    ends_at: datetime = Field(description="Fin exclue, avec fuseau horaire, postérieure au début.")
+
+
+class PromotionOut(BaseModel):
+    percent: int
+    starts_at: datetime
+    ends_at: datetime
+    active: bool = Field(description="Vrai si la promotion s'applique à l'instant de la réponse.")
+
+    @classmethod
+    def of(cls, promotion: Promotion, now: datetime) -> PromotionOut:
+        return cls(percent=promotion.percent, starts_at=promotion.starts_at, ends_at=promotion.ends_at,
+                   active=is_active(promotion, now))
 
 
 class ProductPage(BaseModel):
@@ -184,6 +225,11 @@ class CategorySchemaOut(BaseModel):
 
 def get_repository(request: Request) -> CatalogRepository:
     repo: CatalogRepository = request.app.state.catalog
+    return repo
+
+
+def get_promotion_repository(request: Request) -> PromotionRepository:
+    repo: PromotionRepository = request.app.state.catalog
     return repo
 
 
@@ -225,6 +271,7 @@ class CatalogRoute(APIRoute):
 
 
 Repository = Annotated[CatalogRepository, Depends(get_repository)]
+Promotions = Annotated[PromotionRepository, Depends(get_promotion_repository)]
 Inventory = Annotated[CatalogInventory, Depends(get_inventory)]
 LowStockThreshold = Annotated[int, Depends(get_low_stock_threshold)]
 CategorySchemas = Annotated[Mapping[str, Mapping[str, Any]], Depends(get_category_schemas)]
@@ -292,7 +339,8 @@ async def get_products(
     products = await list_products(repo, category=category, first=first, max_page_size=MAX_PAGE_SIZE,
                                    include_archived=include_archived, role=x_user_role, user_id=x_user_id, q=q)
     views = await product_views(repo, inventory, products, low_stock_threshold=low_stock_threshold)
-    return ProductPage(items=[ProductOut.of(view) for view in views])
+    now = datetime.now(UTC)
+    return ProductPage(items=[ProductOut.of(view, now) for view in views])
 
 
 @router.get("/products/{id}", responses={
@@ -308,7 +356,7 @@ async def get_product_detail(
 ) -> ProductOut:
     product = await get_product(repo, id, role=x_user_role, user_id=x_user_id)
     view, = await product_views(repo, inventory, [product], low_stock_threshold=low_stock_threshold)
-    return ProductOut.of(view)
+    return ProductOut.of(view, datetime.now(UTC))
 
 
 CREATION_REFUSALS: dict[int | str, dict[str, Any]] = {
@@ -341,10 +389,14 @@ async def get_prices(
     )],
 ) -> PriceBatchOut:
     prices = await prices_by_sku(repo, skus)
-    return PriceBatchOut(items=[
-        PriceItemOut(sku=sku, title=title, amount=offer.amount, currency="GBP")
-        for sku, title, offer in prices
-    ])
+    now = datetime.now(UTC)
+    items = []
+    for sku, title, offer in prices:
+        price = PriceOut.of(effective_price(offer, now), "GBP")
+        items.append(PriceItemOut(sku=sku, title=title, amount=price.amount, currency="GBP",
+                                  list_amount=price.list_amount, discount_percent=price.discount_percent,
+                                  promotion_ends_at=price.promotion_ends_at))
+    return PriceBatchOut(items=items)
 
 
 @router.post("/products", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_writer)],
@@ -358,9 +410,10 @@ async def post_product(
     x_user_role: Annotated[str | None, Header()] = None,
     x_user_id: Annotated[str | None, Header()] = None,
 ) -> ProductOut:
+    now = datetime.now(UTC)
     view = await create_product(repo, inventory, body.to_draft(), role=x_user_role, user_id=x_user_id,
-                                categories=categories, now=datetime.now(UTC), low_stock_threshold=low_stock_threshold)
-    return ProductOut.of(view)
+                                categories=categories, now=now, low_stock_threshold=low_stock_threshold)
+    return ProductOut.of(view, now)
 
 
 WRITE_REFUSALS: dict[int | str, dict[str, Any]] = {
@@ -382,9 +435,10 @@ async def patch_product(
     x_user_role: Annotated[str | None, Header()] = None,
     x_user_id: Annotated[str | None, Header()] = None,
 ) -> ProductOut:
+    now = datetime.now(UTC)
     view = await update_product(repo, inventory, id, body.to_patch(), role=x_user_role, user_id=x_user_id,
-                                categories=categories, now=datetime.now(UTC), low_stock_threshold=low_stock_threshold)
-    return ProductOut.of(view)
+                                categories=categories, now=now, low_stock_threshold=low_stock_threshold)
+    return ProductOut.of(view, now)
 
 
 @router.post("/products/{id}/archive", dependencies=[Depends(require_writer)], responses={
@@ -419,3 +473,25 @@ async def remove_product(
     id: str, repo: Repository, inventory: Inventory, x_user_role: UserRole = None, x_user_id: UserId = None,
 ) -> None:
     await delete_product(repo, inventory, id, role=x_user_role, user_id=x_user_id)
+
+
+@router.put("/products/{id}/promotion", dependencies=[Depends(require_writer)], responses={
+    **WRITE_REFUSALS,
+    404: {"model": ErrorOut, "description": "Produit inconnu ou en cours de suppression."},
+    409: {"model": ErrorOut, "description": "Produit sans offre GBP."},
+    422: {**CREATION_REFUSALS[422], "description": "Pourcentage hors de 1 à 90 ou dates invalides."},
+}, description="Pose ou remplace la remise de l'offre GBP. Une seule remise par offre, sans cumul.")
+async def put_promotion(
+    id: str, body: PromotionIn, repo: Promotions, x_user_role: UserRole = None, x_user_id: UserId = None,
+) -> PromotionOut:
+    offer = await set_promotion(repo, id, body.percent, body.starts_at, body.ends_at,
+                                role=x_user_role, user_id=x_user_id)
+    return PromotionOut.of(cast(Promotion, offer.promotion), datetime.now(UTC))  # posée par `set_promotion`
+
+
+@router.delete("/products/{id}/promotion", status_code=204, dependencies=[Depends(require_writer)],
+               responses=WRITE_REFUSALS, description="Retire la remise ; sans effet (204) s'il n'y en avait pas.")
+async def remove_promotion(
+    id: str, repo: Promotions, x_user_role: UserRole = None, x_user_id: UserId = None,
+) -> None:
+    await clear_promotion(repo, id, role=x_user_role, user_id=x_user_id)

@@ -1,8 +1,11 @@
+import json
+import logging
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
+from market_common import JsonFormatter
 from market_inventory.domain.model import Stock
 from market_inventory.main import create_app
 
@@ -44,3 +47,19 @@ def test_stock_put_requires_a_nonnegative_postgres_integer(stock_update, availab
     response = client.put("/v1/inventory/sku", headers=headers, json={"available": available})
     assert response.status_code == 422
     update.assert_not_awaited()
+
+
+def test_stock_put_logs_actor_and_new_quantity(stock_update, caplog):
+    client, _ = stock_update
+    headers = {"X-User-Id": "actor", "X-User-Role": "logistics", "Authorization": "Bearer token-for-test"}
+    response = client.put("/v1/inventory/sku", headers=headers, json={"available": 7})
+
+    assert response.status_code == 200
+    formatter = next(
+        handler.formatter for handler in logging.getLogger().handlers if isinstance(handler.formatter, JsonFormatter)
+    )
+    events = [formatter.format(record) for record in caplog.records if record.getMessage() == "stock_updated"]
+    assert [json.loads(event)["stock_update"] for event in events] == [
+        {"user_id": "actor", "sku": "sku", "available_after": 7},
+    ]
+    assert "authorization" not in events[0].lower()

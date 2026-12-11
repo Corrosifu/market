@@ -5,20 +5,20 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from market_common import configure_logging, configure_uvicorn_logging, health_router
+from market_common.telemetry import configure_telemetry, instrument_engine
 
 from market_delivery.adapters.consumer import AlertConsumer, EventConsumer
 from market_delivery.adapters.postgres import PostgresDelivery
 from market_delivery.api.routes import router
 from market_delivery.application.service import Conflict, DeliveryService, NotFound
-from market_delivery.config import Settings, create_engine
+from market_delivery.config import ServiceSettings, Settings, create_engine
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = Settings.model_validate({})
-    configure_logging(settings.service_name, settings.log_level)
-    configure_uvicorn_logging()
     engine = create_engine(settings)
+    instrument_engine(engine, tracer_provider=app.state.market_telemetry_provider)
     repository = PostgresDelivery(engine)
     service = DeliveryService(repository, shipment_delay_minutes=settings.shipment_delay_minutes)
     consumer = EventConsumer(service, settings.kafka_bootstrap_servers)
@@ -38,7 +38,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 def create_app() -> FastAPI:
+    settings = ServiceSettings()
+    configure_logging(settings.service_name, settings.log_level)
+    configure_uvicorn_logging()
     app = FastAPI(title="Market Delivery", version="1.0.0", lifespan=lifespan)
+    configure_telemetry(app, settings.service_name)
 
     @app.exception_handler(Conflict)
     async def conflict(request: Request, error: Conflict) -> JSONResponse:

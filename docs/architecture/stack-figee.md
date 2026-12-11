@@ -31,4 +31,4 @@ Les photos du catalogue sont chargées dans le compartiment MinIO `product-image
 ## Points à valider ou susceptibles de changer
 - Seuil de saturation 85 %, fenêtre 5 minutes, watermark 10 minutes : hypothèses.
 - Limite de lignes de l'offre gratuite de SonarQube Cloud : à revérifier.
-- Versions épinglées ensemble dans `infra/versions.env` (S0) : Python 3.12, Java 17, Spark 3.5.5, Delta 3.3.2, connecteurs Kafka et S3, images. MinIO est figé sur la dernière release publiée (`RELEASE.2025-10-15T17-29-55Z`) ; la disponibilité de l'image reste à vérifier avant S5 (plan B : SeaweedFS ou Garage).
+- Versions épinglées ensemble dans `infra/versions.env` (S0) : Python 3.12, Java 17, Spark 3.5.8, Delta 3.3.2, connecteurs Kafka et S3, images. MinIO est figé sur la dernière release publiée (`RELEASE.2025-10-15T17-29-55Z`) ; la disponibilité de l'image reste à vérifier avant S5 (plan B : SeaweedFS ou Garage).

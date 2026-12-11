@@ -1,0 +1,227 @@
+{
+  "apres_v31": {
+    "carriers": {
+      "CARRIER_SYN_01": 23403,
+      "CARRIER_SYN_02": 8650,
+      "CARRIER_SYN_03": 12933
+    },
+    "delay_days_all": {
+      "tous": {
+        "n": 43659,
+        "p50": 2.86,
+        "p90": 6.21
+      }
+    },
+    "delay_days_by_carrier_unfrozen": {
+      "CARRIER_SYN_01": {
+        "n": 21115,
+        "p50": 2.21,
+        "p90": 5.25
+      },
+      "CARRIER_SYN_02": {
+        "n": 8400,
+        "p50": 1.32,
+        "p90": 3.62
+      },
+      "CARRIER_SYN_03": {
+        "n": 12555,
+        "p50": 3.31,
+        "p90": 8.22
+      }
+    },
+    "delay_days_by_destination_hub_unfrozen": {
+      "HUB_SYN_01": {
+        "n": 4807,
+        "p50": 2.21,
+        "p90": 4.88
+      },
+      "HUB_SYN_02": {
+        "n": 5357,
+        "p50": 2.21,
+        "p90": 4.81
+      },
+      "HUB_SYN_03": {
+        "n": 5409,
+        "p50": 2.21,
+        "p90": 4.88
+      },
+      "HUB_SYN_04": {
+        "n": 5052,
+        "p50": 4.42,
+        "p90": 9.5
+      },
+      "HUB_SYN_05": {
+        "n": 5224,
+        "p50": 2.21,
+        "p90": 4.75
+      },
+      "HUB_SYN_06": {
+        "n": 5139,
+        "p50": 3.09,
+        "p90": 6.83
+      },
+      "HUB_SYN_07": {
+        "n": 5515,
+        "p50": 2.21,
+        "p90": 4.75
+      },
+      "HUB_SYN_08": {
+        "n": 5567,
+        "p50": 2.21,
+        "p90": 4.81
+      }
+    },
+    "delay_days_ci_profile": {
+      "tous": {
+        "n": 1262,
+        "p50": 2.86,
+        "p90": 6.0
+      }
+    },
+    "frozen_shipments": 1643,
+    "late_rate": 0.2338,
+    "peak_occupancy_ratio_by_hub": {
+      "HUB_SYN_01": 0.93,
+      "HUB_SYN_02": 0.24,
+      "HUB_SYN_03": 0.263,
+      "HUB_SYN_04": 0.37,
+      "HUB_SYN_05": 0.24,
+      "HUB_SYN_06": 0.297,
+      "HUB_SYN_07": 0.22,
+      "HUB_SYN_08": 0.277
+    },
+    "preparation_hours_median_ci_profile": 3.97,
+    "preparation_hours_median_global_unfrozen": 3.97,
+    "preparation_slow_sellers_found": [
+      "SELLER_SYN_001",
+      "SELLER_SYN_012",
+      "SELLER_SYN_019",
+      "SELLER_SYN_032",
+      "SELLER_SYN_043",
+      "SELLER_SYN_052",
+      "SELLER_SYN_053",
+      "SELLER_SYN_054"
+    ],
+    "preparation_slow_sellers_in_ci_profile": [
+      "SELLER_SYN_001",
+      "SELLER_SYN_012",
+      "SELLER_SYN_019",
+      "SELLER_SYN_053",
+      "SELLER_SYN_054"
+    ],
+    "scenario_hub_occupancy_at_checkpoint": "276",
+    "scenario_hub_window_rows": 2306,
+    "scenario_hub_window_sha256": "211d5b053eb29defbc9264f9cb9db4cc65376d0646c896cf7f7911b551e265fe",
+    "shipments": 44986
+  },
+  "avant_v3": {
+    "carriers": {
+      "CARRIER_SYN_01": 44986
+    },
+    "delay_days_all": {
+      "tous": {
+        "n": 43659,
+        "p50": 2.17,
+        "p90": 5.12
+      }
+    },
+    "delay_days_by_carrier_unfrozen": {
+      "CARRIER_SYN_01": {
+        "n": 43659,
+        "p50": 2.17,
+        "p90": 5.12
+      }
+    },
+    "delay_days_by_destination_hub_unfrozen": {
+      "HUB_SYN_01": {
+        "n": 5845,
+        "p50": 2.17,
+        "p90": 5.17
+      },
+      "HUB_SYN_02": {
+        "n": 5440,
+        "p50": 2.17,
+        "p90": 5.12
+      },
+      "HUB_SYN_03": {
+        "n": 5496,
+        "p50": 2.17,
+        "p90": 5.12
+      },
+      "HUB_SYN_04": {
+        "n": 5123,
+        "p50": 2.17,
+        "p90": 5.12
+      },
+      "HUB_SYN_05": {
+        "n": 5297,
+        "p50": 2.17,
+        "p90": 5.12
+      },
+      "HUB_SYN_06": {
+        "n": 5220,
+        "p50": 2.17,
+        "p90": 5.17
+      },
+      "HUB_SYN_07": {
+        "n": 5598,
+        "p50": 2.17,
+        "p90": 5.1
+      },
+      "HUB_SYN_08": {
+        "n": 5640,
+        "p50": 2.17,
+        "p90": 5.12
+      }
+    },
+    "delay_days_ci_profile": {
+      "tous": {
+        "n": 1262,
+        "p50": 2.17,
+        "p90": 5.12
+      }
+    },
+    "frozen_shipments": 0,
+    "late_rate": 0.121,
+    "peak_occupancy_ratio_by_hub": {
+      "HUB_SYN_01": 0.93,
+      "HUB_SYN_02": 0.217,
+      "HUB_SYN_03": 0.22,
+      "HUB_SYN_04": 0.19,
+      "HUB_SYN_05": 0.237,
+      "HUB_SYN_06": 0.21,
+      "HUB_SYN_07": 0.217,
+      "HUB_SYN_08": 0.25
+    },
+    "preparation_hours_median_ci_profile": 3.97,
+    "preparation_hours_median_global_unfrozen": 3.97,
+    "preparation_slow_sellers_found": [],
+    "preparation_slow_sellers_in_ci_profile": [],
+    "scenario_hub_occupancy_at_checkpoint": "276",
+    "scenario_hub_window_rows": 2306,
+    "scenario_hub_window_sha256": "211d5b053eb29defbc9264f9cb9db4cc65376d0646c896cf7f7911b551e265fe",
+    "shipments": 44986
+  },
+  "colis_par_raison": {
+    "etire": 43274,
+    "fenetre_hub_sature": 1632,
+    "plafonne": 69,
+    "signature_hub_sature": 11
+  },
+  "graine": 20261206,
+  "hubs_lents": {
+    "HUB_SYN_04": 2.0,
+    "HUB_SYN_06": 1.4
+  },
+  "vendeurs_lents": [
+    "SELLER_SYN_001",
+    "SELLER_SYN_012",
+    "SELLER_SYN_019",
+    "SELLER_SYN_032",
+    "SELLER_SYN_043",
+    "SELLER_SYN_052",
+    "SELLER_SYN_053",
+    "SELLER_SYN_054"
+  ],
+  "zip_sha256": "2d49c280ead8d97d73b9fe81501f86b7c5b65d316513476a3712b01854d1a2a7"
+}

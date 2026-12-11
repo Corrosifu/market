@@ -350,6 +350,64 @@
         }
       }
     },
+    "/v1/orders/best-sellers": {
+      "get": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Best Sellers",
+        "description": "Route publique : aucune identité lue, aucune donnée personnelle. La fenêtre se termine à la dernière commande confirmée. Les titres viennent du catalogue et valent null s'il est indisponible.",
+        "operationId": "best_sellers_v1_orders_best_sellers_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BestSellers"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/orders/{order_id}": {
       "get": {
         "tags": [
@@ -436,6 +494,74 @@
   },
   "components": {
     "schemas": {
+      "BestSellerItem": {
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Rank"
+          },
+          "sku": {
+            "type": "string",
+            "title": "Sku"
+          },
+          "units_sold": {
+            "type": "integer",
+            "title": "Units Sold"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rank",
+          "sku",
+          "units_sold",
+          "title"
+        ],
+        "title": "BestSellerItem"
+      },
+      "BestSellers": {
+        "properties": {
+          "window_days": {
+            "type": "integer",
+            "title": "Window Days"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "synthetic_data": {
+            "type": "boolean",
+            "title": "Synthetic Data"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BestSellerItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "window_days",
+          "generated_at",
+          "synthetic_data",
+          "items"
+        ],
+        "title": "BestSellers"
+      },
       "CatalogUnavailableReply": {
         "properties": {
           "detail": {

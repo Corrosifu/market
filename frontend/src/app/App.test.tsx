@@ -170,12 +170,12 @@ it("oriente le client et le vendeur selon leurs droits après connexion", async 
   const notice = await screen.findByText("Ce compte ne peut pas passer de commande.");
   expect(notice.closest('[aria-live="polite"]')).toBeInTheDocument();
   await screen.findByText("Chargement de l’espace interne…");
-  const theme = screen.getByRole("group", { name: "Thème" });
+  const theme = screen.getByRole("button", { name: /^Passer au thème/ });
   expect(theme).toBeVisible();
   workspaceLoad.release();
 
   expect(await screen.findByRole("heading", { name: "Espace interne" })).toBeVisible();
-  expect(screen.getByRole("group", { name: "Thème" })).toBe(theme);
+  expect(screen.getByRole("button", { name: /^Passer au thème/ })).toBe(theme);
   expect(window.location.hash).toBe("#/interne");
   expect(screen.getByRole("link", { name: "Panier 2" })).toBeVisible();
 });
@@ -307,4 +307,56 @@ it("affiche les caractéristiques dans l’ordre du produit quand le schéma est
   expect(within(attributes).getAllByRole("term").map((term) => term.textContent)).toEqual(["taille", "couleur"]);
   expect(within(attributes).getAllByRole("definition").map((definition) => definition.textContent)).toEqual(["M", "Ocre"]);
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("propose les onglets Meilleures ventes, Promotions et Contact dans la navigation", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ items: [] })));
+  window.location.hash = "/promotions";
+  render(<SessionProvider><App /></SessionProvider>);
+  expect(await screen.findByRole("heading", { name: "Promotions" })).toBeVisible();
+  for (const name of ["Meilleures ventes", "Promotions", "Contactez-nous"]) {
+    expect(within(screen.getByRole("navigation", { name: "Navigation principale" })).getByRole("link", { name })).toBeVisible();
+  }
+  expect(await screen.findByText("Aucune promotion en cours.")).toBeVisible();
+});
+
+it("affiche seulement les produits remisés, avec l’ancien prix barré", async () => {
+  const product = (id: string, title: string, price: object) => ({
+    id, title, category: "test", seller_id: "s", description: null, attributes: {}, sku: id, status: "active",
+    in_stock: true, availability: "available", price,
+  });
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ items: [
+    product("a", "Lampe remisée", { amount: "8.00", currency: "GBP", list_amount: "10.00", discount_percent: 20, promotion_ends_at: "2026-12-31T23:00:00Z" }),
+    product("b", "Chaise normale", { amount: "30.00", currency: "GBP", list_amount: null, discount_percent: null, promotion_ends_at: null }),
+  ] })));
+  window.location.hash = "/promotions";
+  render(<SessionProvider><App /></SessionProvider>);
+  expect(await screen.findByRole("link", { name: "Lampe remisée" })).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Chaise normale" })).toBeNull();
+  expect(screen.getByText("−20 %")).toBeVisible();
+  expect(screen.getByText(/Prix avant remise/).closest("del")?.textContent).toBe(`Prix avant remise : ${formatAmount("10.00")}`);
+});
+
+it("affiche les meilleures ventes et signale les données de démonstration", async () => {
+  const fetcher = vi.fn(async (_path: string) => Response.json({
+    window_days: 30, generated_at: "2026-12-11T09:00:00Z", synthetic_data: true,
+    items: [{ rank: 1, sku: "SKU-1", units_sold: 12, title: "Lampe" }, { rank: 2, sku: "SKU-2", units_sold: 1, title: null }],
+  }));
+  vi.stubGlobal("fetch", fetcher);
+  window.location.hash = "/meilleures-ventes";
+  render(<SessionProvider><App /></SessionProvider>);
+  expect(await screen.findByRole("heading", { name: "Meilleures ventes" })).toBeVisible();
+  expect(await screen.findByText("Lampe")).toBeVisible();
+  expect(screen.getByText("SKU-2")).toBeVisible();
+  expect(screen.getByText("Données de démonstration")).toBeVisible();
+  expect(screen.getByText("12 unités vendues")).toBeVisible();
+  expect(fetcher.mock.calls[0][0]).toBe("/v1/orders/best-sellers?limit=10&days=30");
+});
+
+it("affiche une page Contactez-nous statique, sans formulaire", async () => {
+  window.location.hash = "/contact";
+  render(<SessionProvider><App /></SessionProvider>);
+  expect(await screen.findByRole("heading", { name: "Contactez-nous" })).toBeVisible();
+  expect(screen.getByText(/pas de service client ni de formulaire/)).toBeVisible();
+  expect(screen.queryByRole("textbox")).toBeNull();
 });

@@ -1,4 +1,4 @@
-.PHONY: help test lint up up-demo seed down fetch-data load-demo pipeline demo-orders
+.PHONY: help test lint up up-demo purge-test-data seed down fetch-data load-demo pipeline demo-orders
 
 help:  ## Affiche les commandes
 	@grep -E '^[a-z-]+:.*##' Makefile | sed 's/:.*##/ :/'
@@ -17,9 +17,14 @@ seed:  ## Rétablit les comptes, produits, stocks et hubs de départ (pile déma
 
 PROFILE ?= ci
 
-up-demo:  ## Pile complète (le profil obs ne porte encore aucun service) et jeu de démonstration complet
+up-demo:  ## Démarre la pile complète, charge le jeu de démonstration et initialise les fixtures locales
 	docker compose --profile core --profile data --profile stream --profile obs up -d --wait
 	python3 -m data.demo up-demo
+	$(MAKE) seed
+
+purge-test-data:  ## Supprime uniquement la fiche de test du catalogue interne (catalogue local), affiche ses identifiants ; le stock associé reste dans inventory
+	@docker compose exec -T catalog sh -c 'test "$$ENVIRONMENT" = local || { echo "Purge réservée au catalogue local." >&2; exit 1; }'
+	@docker compose exec -T mongo mongosh --quiet --eval "$$(cat data/demo/purge-test-data.js)"
 
 fetch-data:  ## Télécharge le jeu de démonstration et vérifie son empreinte SHA-256
 	python3 -m data.demo fetch

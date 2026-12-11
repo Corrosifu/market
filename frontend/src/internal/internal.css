@@ -78,17 +78,41 @@
   font-variant-numeric: tabular-nums;
 }
 
-.internal-chart li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(var(--space-4), auto);
-  align-items: center;
-  gap: var(--space-2);
+.internal-chart {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-1);
+  overflow-x: auto;
 }
 
-.internal-chart time { font-variant-numeric: tabular-nums; }
+.internal-chart li {
+  flex: 1 0 var(--space-5);
+  display: grid;
+  grid-template-rows: auto calc(var(--space-8) * 1.5) auto;
+  justify-items: center;
+  gap: var(--space-1);
+}
+
+.internal-chart time { font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.internal-chart .internal-number { font-size: var(--text-caption); }
+.internal-column {
+  display: flex;
+  align-items: end;
+  inline-size: 100%;
+  max-inline-size: var(--space-5);
+  background: var(--color-surface);
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+}
+.internal-column > span {
+  inline-size: 100%;
+  min-block-size: var(--space-1);
+  background: var(--brand-dawn-3);
+  border-radius: inherit;
+}
 .internal-number { font: var(--text-callout) var(--font-mono); text-align: end; }
 
 .internal-bar {
+  position: relative;
   display: block;
   background: var(--color-surface);
   border-radius: var(--radius-pill);
@@ -101,10 +125,18 @@
   border-radius: inherit;
 }
 
+.internal-bar[data-saturated="true"] > span { background: var(--color-critical); }
+.internal-bar-threshold {
+  position: absolute;
+  inset-block: calc(var(--space-1) * -1);
+  inline-size: 2px;
+  background: var(--color-text);
+}
+
 .internal-feed > li { padding-block: var(--space-2); }
 .internal-feed > li + li { border-block-start: calc(var(--space-1) / 4) solid var(--color-divider); }
 
-.internal-table-panel { padding: 0; min-inline-size: 0; }
+.internal-table-panel { padding: 0; min-inline-size: 0; border: 1px solid var(--color-border); background: transparent; }
 .internal-table { inline-size: 100%; border-collapse: collapse; }
 
 .internal-table :is(th, td) {
@@ -180,6 +212,17 @@
 
 .internal-row-actions { gap: var(--space-1); }
 
+.internal-graphql { min-inline-size: 0; }
+.internal-graphql pre {
+  margin: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  font: var(--text-callout) var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .internal-stock-editor { min-inline-size: calc(var(--space-8) * 2); }
 
 .badge.internal-active {
@@ -191,3 +234,23 @@
   cursor: default;
   opacity: .7;
 }
+
+.internal-table :is(.badge, .internal-number, code) { white-space: nowrap; }
+.internal-row-actions { gap: var(--space-1); }
+
+.internal-dashboard-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--space-8) * 2), 1fr));
+  gap: var(--space-2);
+}
+.internal-dashboard-links a { display: grid; gap: var(--space-1); inline-size: auto; padding: var(--space-3); text-decoration: none; }
+.internal-dashboard-links a:hover strong { color: var(--color-accent-link); }
+
+.internal-trends { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--space-8) * 2.5)), 1fr)); gap: var(--space-3); }
+.internal-trends figure { margin: 0; display: grid; gap: var(--space-2); }
+.internal-trends figcaption { color: var(--color-text-secondary); font-size: var(--text-caption); }
+.sparkline { inline-size: 100%; block-size: calc(var(--space-6)); fill: none; stroke: var(--color-accent-link); stroke-width: 2; stroke-linejoin: round; }
+.internal-hub-bars { display: grid; gap: var(--space-3); }
+.internal-hub-bars li { display: grid; gap: var(--space-1); }
+
+.internal-trends figure, .internal-hub-bars li { min-inline-size: 0; }

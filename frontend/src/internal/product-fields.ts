@@ -1,5 +1,5 @@
 import type { CategorySchema } from "../api/catalog";
-import { HttpError } from "../api/client";
+import { GraphqlError } from "../api/graphql";
 import { mutationMessage } from "./Fields";
 
 export type AttributeRule = CategorySchema["attributes"][string];
@@ -67,25 +67,32 @@ export function decimalPrice(raw: string) {
 
 export function productErrors(error: unknown, fields: string[]) {
   const errors: FieldErrors = {};
-  const other: string[] = [];
-  if (error instanceof HttpError && error.status === 422) {
-    const body = error.payload as { detail?: unknown } | null | undefined;
-    if (Array.isArray(body?.detail)) {
-      for (const issue of body.detail) {
-        if (typeof issue?.msg !== "string" || !Array.isArray(issue.loc)) continue;
-        const [, name, attribute] = issue.loc;
-        const field = name === "attributes" ? attributeField(attribute) : name;
-        if (fields.includes(field)) errors[field] ??= issue.msg;
-        else other.push(issue.msg);
+  const other = new Set<string>();
+  if (error instanceof GraphqlError) {
+    for (const { extensions } of error.issues) {
+      if (extensions?.code !== "BAD_USER_INPUT") continue;
+      for (const { path, message } of extensions.fields ?? []) {
+        const field = path.startsWith("attributes.") ? attributeField(path.slice("attributes.".length)) : path;
+        if (fields.includes(field)) errors[field] ??= message;
+        else other.add(message);
       }
-    } else if (typeof body?.detail === "string") {
-      if (body.detail.startsWith("price_gbp")) errors.price_gbp = body.detail;
-      else if (body.detail.startsWith("catégorie")) errors.category = body.detail;
-      else other.push(body.detail);
     }
   }
   return {
     errors,
-    message: other.join(" ") || (Object.keys(errors).length ? undefined : mutationMessage(error)),
+    message: [...other].join(" ") || (Object.keys(errors).length ? undefined : catalogMutationMessage(error)),
   };
+}
+
+export function catalogMutationMessage(error: unknown) {
+  if (error instanceof GraphqlError) {
+    switch (error.issues[0]?.extensions?.code) {
+      case "FORBIDDEN": return `403 · ${error.message}`;
+      case "UNAUTHENTICATED":
+      case "BAD_USER_INPUT":
+      case "CONFLICT":
+      case "SERVICE_UNAVAILABLE": return error.message;
+    }
+  }
+  return mutationMessage(error);
 }

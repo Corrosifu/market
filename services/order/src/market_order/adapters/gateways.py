@@ -20,6 +20,7 @@ CATALOG_SKU_LENGTH = 64
 
 class CatalogPrice(BaseModel):
     sku: str
+    title: str | None = None  # ignoré par prices ; lu par titles
     amount: Decimal = Field(gt=0, max_digits=19, decimal_places=2)
     currency: Literal["GBP"]
 
@@ -28,16 +29,18 @@ class CatalogPrices(BaseModel):
     items: list[CatalogPrice]
 
 
+def usable_in_url(sku: str) -> bool:
+    return bool(sku) and sku.strip() == sku and len(sku) <= CATALOG_SKU_LENGTH and "," not in sku and "\x00" not in sku
+
+
 class HttpCatalog:
     def __init__(self, dependency: Dependency) -> None:
         self.dependency = dependency
 
-    async def prices(self, skus: tuple[str, ...]) -> dict[str, Decimal]:
-        if any(not sku or sku.strip() != sku or len(sku) > CATALOG_SKU_LENGTH or "," in sku or "\x00" in sku
-               for sku in skus):
-            raise InvalidOrder("SKU incompatible avec la recherche de prix du catalogue")
+    async def _quote(self, skus: tuple[str, ...]) -> list[CatalogPrice]:
+        """Interroge GET /v1/catalog/prices par lots ; chaque SKU doit être déjà valide pour l'URL."""
         headers = {"X-User-Id": "order", "X-User-Role": Role.SERVICE_ACCOUNT}
-        prices: dict[str, Decimal] = {}
+        quoted: dict[str, CatalogPrice] = {}
         for batch in batched(skus, CATALOG_BATCH_SIZE):
             try:
                 response = await self.dependency.get("/v1/catalog/prices", {"skus": ",".join(batch)}, headers)
@@ -47,10 +50,20 @@ class HttpCatalog:
                 raise CatalogUnavailable("Prix du catalogue indisponibles") from error
             requested = set(batch)
             for item in items:
-                if item.sku not in requested or item.sku in prices:
+                if item.sku not in requested or item.sku in quoted:
                     raise CatalogUnavailable("Prix du catalogue incohérents")
-                prices[item.sku] = item.amount
-        return prices
+                quoted[item.sku] = item
+        return list(quoted.values())
+
+    async def prices(self, skus: tuple[str, ...]) -> dict[str, Decimal]:
+        if not all(usable_in_url(sku) for sku in skus):
+            raise InvalidOrder("SKU incompatible avec la recherche de prix du catalogue")
+        return {item.sku: item.amount for item in await self._quote(skus)}
+
+    async def titles(self, skus: tuple[str, ...]) -> dict[str, str]:
+        """Titres connus du catalogue ; un SKU inutilisable dans l'URL est écarté au lieu de lever."""
+        usable = tuple(dict.fromkeys(sku for sku in skus if usable_in_url(sku)))
+        return {item.sku: item.title for item in await self._quote(usable) if item.title is not None}
 
 
 class HttpInventory:

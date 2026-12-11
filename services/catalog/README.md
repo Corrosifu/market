@@ -35,6 +35,9 @@ d'enregistrer le stock pour le vendeur. Il active ensuite le produit. En cas d'�
 au mieux et supprime le produit et l'offre. Un arrêt avant l'activation laisse le produit invisible du public.
 
 Bornes (constantes de `market_catalog/settings.py`) : taille de page 50, GraphQL profondeur 5, 1000 jetons, 10 alias.
+Les 10 alias sont comptés sur tout le document GraphQL, y compris les champs imbriqués. Cette borne laisse les
+cinq champs de mutation distincts utilisables ensemble sans alias. Un plafond de trois mutations demanderait
+une validation du nombre de champs à la racine de l'opération.
 Le GraphQL n'accepte ni GET ni envoi de fichiers et n'expose pas d'IDE. Les champs d'introspection (`__schema`)
 échappent à la limite de profondeur (choix de Strawberry) ; leur coût reste borné par la limite de jetons.
 
@@ -69,7 +72,7 @@ est celle de l'URL, sinon `catalog`), `INVENTORY_URL` (défaut `http://inventory
 
 - Local, contre le MongoDB de la pile `core` (`make up`) :
   `MONGO_URL=mongodb://127.0.0.1:27017/catalog uv run uvicorn --factory market_catalog.main:create_app --port 8000`
-- Image (contexte à la racine du dépôt) : `docker build -f services/catalog/Dockerfile .` ; `python:3.12.10-slim`,
+- Image (contexte à la racine du dépôt) : `docker build -f services/catalog/Dockerfile .` ; `python:3.12.16-slim-bookworm`,
   uv 0.13.8 (`pip install uv==0.13.8`), `uv sync --frozen --package market-catalog`, utilisateur non root
   (uid 10001, code en lecture seule), port 8000, healthcheck Python (`urllib`) sur `/healthz`, un seul worker.
   Le Dockerfile copie d'abord les seuls `pyproject.toml` du workspace (bibliothèque commune et tous les services,

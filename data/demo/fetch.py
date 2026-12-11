@@ -81,6 +81,10 @@ def prepared_dataset(
     cache.mkdir(parents=True, exist_ok=True)
     archive = cache / ARCHIVE_NAME
     expected = str(manifest["sha256"])
+    if archive.exists() and checksum(archive) != expected:
+        # Cache périmé (ex. ancien ZIP v3) : écarté, jamais extrait, puis retéléchargé et revérifié.
+        print("ZIP en cache différent du manifeste : retéléchargement")
+        archive.unlink()
     if not archive.exists():
         with tempfile.NamedTemporaryFile(dir=cache, suffix=".download", delete=False) as handle:
             temporary = Path(handle.name)
@@ -91,7 +95,7 @@ def prepared_dataset(
             os.replace(temporary, archive)
         finally:
             temporary.unlink(missing_ok=True)
-    # Recontrôler le cache à chaque utilisation, avant extraction et exécution.
+    # Contrôle final avant extraction et exécution.
     if checksum(archive) != expected:
         raise IntegrityError("SHA-256 du ZIP en cache différent du manifeste : aucune extraction")
     # Le fichier temporaire est créé en 0600 : le dépôt de la zone raw le lit depuis un conteneur d'un autre

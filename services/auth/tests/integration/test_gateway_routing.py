@@ -152,6 +152,26 @@ assert request('/v1/dashboard/hubs')[0] == 401
 assert request('/v1/dashboard/hubs', 'accepted')[0] == 502  # L'amont absent ne bloque pas le démarrage.
 '''
 
+ORDER_CHECK = REQUEST + '''
+path = '/v1/orders/best-sellers?limit=3'
+for token in (None, 'accepted'):  # même avec un jeton valide, la route publique ne propage aucune identité
+    status, raw = request(path, token)
+    assert status == 200, (token, status)
+    seen = json.loads(raw)
+    assert seen['id'] == seen['role'] == '' and seen['path'] == path and seen['upstream'] == 'order:8000'
+assert request(path, 'rejected')[0] == 200  # le jeton n'est jamais vérifié ici
+assert request('/v1/orders/best-sellers', method='HEAD')[0] == 200
+for method in ('POST', 'PUT', 'PATCH', 'DELETE'):
+    assert request(path, 'accepted', body=b'{}', method=method)[0] == 405, method
+# Le reste de /v1/orders reste protégé : seule l'égalité exacte est publique.
+for protected in ('/v1/orders', '/v1/orders/ORD_X', '/v1/orders/summary', '/v1/orders/best-sellers/',
+                  '/v1/orders/best-sellers/extra', '/v1/orders/ORD_X/shipments'):
+    assert request(protected)[0] == 401, protected
+    assert request(protected, 'rejected')[0] == 401, protected
+status, raw = request('/v1/orders/summary', 'accepted')
+assert status == 200 and json.loads(raw)['id'] == 'trusted-id' and json.loads(raw)['upstream'] == 'order:8000'
+'''
+
 SSE_CHECK = REQUEST + '''
 status, raw = request('/v1/dashboard/hubs?limit=2', 'accepted')
 assert status == 200 and json.loads(raw)['upstream'] == 'dashboard_api:8000'
@@ -266,7 +286,7 @@ def isolated_gateway(tmp_path):
     (tmp_path / "peer.py").write_text(PEER, encoding="utf-8")
     (tmp_path / "minio.py").write_text(MINIO, encoding="utf-8")
     peer = {
-        "image": "python:3.12.10-slim", "command": ["python", "/peer.py"],
+        "image": "python:3.12.16-slim-bookworm", "command": ["python", "/peer.py"],
         "volumes": [f"{tmp_path / 'peer.py'}:/peer.py:ro"],
         "healthcheck": {"test": ["CMD", "python", "-c",
             "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz').close()"],
@@ -274,7 +294,7 @@ def isolated_gateway(tmp_path):
     }
     spec = {
         "services": {
-            "peers": {**peer, "networks": {"default": {"aliases": ["auth", "catalog", "inventory"]}}},
+            "peers": {**peer, "networks": {"default": {"aliases": ["auth", "catalog", "inventory", "order"]}}},
             "dashboard": {**peer, "profiles": ["future"],
                           "networks": {"default": {"aliases": ["dashboard_api"]}}},
             "minio": {
@@ -289,7 +309,7 @@ def isolated_gateway(tmp_path):
                 },
             },
             "gateway": {
-                "image": "nginx:1.28.0-alpine",
+                "image": "nginx:1.30.8-alpine",
                 "volumes": [f"{ROOT / 'gateway/nginx'}:/etc/nginx/conf.d:ro"],
                 "depends_on": {"peers": {"condition": "service_healthy"}},
                 "healthcheck": {"test": ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"],
@@ -330,6 +350,10 @@ def test_protected_routes_resolve_their_upstream_and_stream_before_completion(is
     isolated_gateway("exec", "-T", "peers", "python", "-", code=ROUTES_CHECK)
     isolated_gateway("up", "-d", "--wait", "dashboard")
     isolated_gateway("exec", "-T", "peers", "python", "-", code=SSE_CHECK)
+
+
+def test_best_sellers_is_the_only_public_order_route_and_never_forwards_an_identity(isolated_gateway):
+    isolated_gateway("exec", "-T", "peers", "python", "-", code=ORDER_CHECK)
 
 
 @pytest.fixture

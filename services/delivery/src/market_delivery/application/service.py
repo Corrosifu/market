@@ -21,6 +21,7 @@ from market_delivery.domain.model import (
 )
 
 logger = logging.getLogger(__name__)
+MAX_DELAY_ROWS = 100
 
 
 class Conflict(ValueError):
@@ -100,7 +101,7 @@ class DeliveryService:
         if threshold > (now - datetime.min.replace(tzinfo=UTC)) // minute:
             return {"items": [], "threshold_minutes": threshold}
         async with self.repository.transaction() as tx:
-            delayed = await tx.delayed_shipments(now - threshold * minute)
+            delayed = await tx.delayed_shipments(now - threshold * minute, limit=MAX_DELAY_ROWS)
         return {
             "items": [
                 {"shipment_id": row.shipment_id, "hub_id": row.hub_id, "status": row.status,

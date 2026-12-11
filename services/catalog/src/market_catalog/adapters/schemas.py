@@ -16,6 +16,7 @@ from market_catalog.domain.model import (
     PRODUCT_IMAGE_KEY_PATTERN,
     is_valid_category_name,
 )
+from market_catalog.domain.promotion import MAX_PROMOTION_PERCENT, MIN_PROMOTION_PERCENT
 
 CategorySchemas = dict[str, dict[str, Any]]
 
@@ -34,6 +35,18 @@ SELLER_SCHEMA: dict[str, Any] = {
     },
 }
 
+# Remise en pourcentage de l'offre : une seule par offre, bornes alignées sur `domain.promotion`.
+PROMOTION_SCHEMA: dict[str, Any] = {
+    "bsonType": "object",
+    "required": ["percent", "starts_at", "ends_at"],
+    "additionalProperties": False,
+    "properties": {
+        "percent": {"bsonType": ["int", "long"], "minimum": MIN_PROMOTION_PERCENT, "maximum": MAX_PROMOTION_PERCENT},
+        "starts_at": {"bsonType": "date"},
+        "ends_at": {"bsonType": "date"},
+    },
+}
+
 OFFER_SCHEMA: dict[str, Any] = {
     "bsonType": "object",
     "required": ["_id", "product_id", "seller_id", "price_cents", "currency", "created_at"],
@@ -45,6 +58,7 @@ OFFER_SCHEMA: dict[str, Any] = {
         "price_cents": {"bsonType": ["int", "long"], "minimum": 0},
         "currency": {"enum": ["GBP", "EUR"]},  # GBP : devise du jeu de démonstration, conservée
         "created_at": {"bsonType": "date"},
+        "promotion": PROMOTION_SCHEMA,
         "provenance_kind": PROVENANCE_KIND,
     },
 }

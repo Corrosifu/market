@@ -27,6 +27,7 @@ BOOK = {"title": "Les Misérables", "category": "books", "price_gbp": "12.50", "
         "attributes": {"author": "Hugo", "isbn": "9782070409189"}}
 SELLER_HEADERS = {"X-User-Role": Role.SELLER, "X-User-Id": SELLER_ID}
 SERVICE_HEADERS = {"X-User-Role": Role.SERVICE_ACCOUNT, "X-User-Id": "dashboard"}
+NO_PROMOTION = {"list_amount": None, "discount_percent": None, "promotion_ends_at": None}
 
 
 @pytest.fixture
@@ -164,8 +165,8 @@ def test_batch_prices_return_only_gbp_offers_with_product_titles_including_archi
 
     assert response.status_code == 200, response.text
     assert response.json() == {"items": [
-        {"sku": gbp_sku, "title": "Produit 1", "amount": "12.50", "currency": "GBP"},
-        {"sku": "OFFER_SYN_1", "title": "Produit 5", "amount": "19.20", "currency": "GBP"},
+        {"sku": gbp_sku, "title": "Produit 1", "amount": "12.50", "currency": "GBP", **NO_PROMOTION},
+        {"sku": "OFFER_SYN_1", "title": "Produit 5", "amount": "19.20", "currency": "GBP", **NO_PROMOTION},
     ]}
 
 
@@ -198,7 +199,7 @@ def test_patch_replaces_category_attributes_and_sets_gbp_price(
     assert response.json() == {
         "id": "p-01", "title": "Radio", "category": "electronics",
         "attributes": {"brand": "Acme", "warranty_months": 24}, "description": None,
-        "price": {"amount": "19.90", "currency": "GBP"}, "seller_id": SELLER_ID,
+        "price": {"amount": "19.90", "currency": "GBP", **NO_PROMOTION}, "seller_id": SELLER_ID,
         "sku": offer["_id"],
         "status": "active", "in_stock": None, "availability": None, "images": [],
     }
@@ -408,7 +409,7 @@ def test_seller_creates_a_product_that_is_then_listed(
     assert stored is not None and stored["attributes"] == BOOK["attributes"]
     assert stored["status"] == "active"
     assert created["status"] == "active" and created["in_stock"] is True
-    assert created["price"] == {"amount": "12.50", "currency": "GBP"}
+    assert created["price"] == {"amount": "12.50", "currency": "GBP", **NO_PROMOTION}
     offer = db.offers.find_one({"product_id": created["id"]})
     assert offer is not None
     assert (offer["price_cents"], offer["seller_id"], offer["currency"]) == (1250, SELLER_ID, "GBP")
@@ -522,7 +523,7 @@ def test_catalog_reads_batched_stock_and_offer_price_for_list_and_detail(
     first, second, legacy = response.json()["items"]
     assert (first["id"], first["status"], first["in_stock"]) == ("p-01", "active", True)
     assert first["availability"] == "available" and "available" not in first
-    assert first["price"] == {"amount": "12.50", "currency": "GBP"}
+    assert first["price"] == {"amount": "12.50", "currency": "GBP", **NO_PROMOTION}
     assert second["in_stock"] is False and second["price"] is None
     assert second["availability"] == "out_of_stock"
     assert legacy["status"] == "active" and legacy["sku"] is legacy["price"] is legacy["in_stock"] is None
