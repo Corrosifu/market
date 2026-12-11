@@ -11,17 +11,16 @@ export interface Order {
   lines: OrderLine[];
   total_gbp: string;
   created_at: string;
-  /** Réservé : renseigné quand le service `delivery` expose la promesse (v1 → v2). */
-  delivery_promise?: DeliveryPromiseData | null;
 }
 
-export interface DeliveryPromiseData {
-  /** Fourchette globale [p50, p90], en jours. */
-  p50_days: number;
-  p90_days: number;
+export interface ShipmentPromise {
   version: number;
-  reason: string;
-  synthetic: boolean;
+  promised_from: string;
+  promised_to: string;
+  basis_n: number;
+  reason: "INITIAL" | "HUB_SATURATED";
+  source_event_id: string | null;
+  made_at: string;
 }
 
 export interface Shipment {
@@ -35,6 +34,8 @@ export interface Shipment {
 
 export interface ShipmentDetail extends Shipment {
   history: { status: Shipment["status"]; occurred_at: string }[];
+  promises: ShipmentPromise[];
+  basis_label: string;
 }
 
 export function getShipment(id: string, token: string, signal: AbortSignal) {

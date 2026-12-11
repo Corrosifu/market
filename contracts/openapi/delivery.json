@@ -967,6 +967,17 @@
             },
             "type": "array",
             "title": "History"
+          },
+          "promises": {
+            "items": {
+              "$ref": "#/components/schemas/Promise"
+            },
+            "type": "array",
+            "title": "Promises"
+          },
+          "basis_label": {
+            "type": "string",
+            "title": "Basis Label"
           }
         },
         "type": "object",
@@ -976,7 +987,9 @@
           "seller_id",
           "status",
           "hub_id",
-          "history"
+          "history",
+          "promises",
+          "basis_label"
         ],
         "title": "Detail"
       },
@@ -1170,6 +1183,67 @@
           "preferred_hub"
         ],
         "title": "PreferredAssignment"
+      },
+      "Promise": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "promised_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Promised From"
+          },
+          "promised_to": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Promised To"
+          },
+          "basis_n": {
+            "type": "integer",
+            "title": "Basis N"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/PromiseReason"
+          },
+          "source_event_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Event Id"
+          },
+          "made_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Made At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "promised_from",
+          "promised_to",
+          "basis_n",
+          "reason",
+          "source_event_id",
+          "made_at"
+        ],
+        "title": "Promise"
+      },
+      "PromiseReason": {
+        "type": "string",
+        "enum": [
+          "INITIAL",
+          "HUB_SATURATED"
+        ],
+        "title": "PromiseReason"
       },
       "ShipmentDelay": {
         "properties": {

@@ -67,6 +67,7 @@ Consigner le temps du lancement à froid et les durées mesurées des scènes da
    ```
 
 4. Dans l’onglet client, revenir au [catalogue](http://127.0.0.1:8080/#/), ouvrir le même produit s’il reste disponible, puis cliquer sur **Ajouter au panier** → **Voir le panier** → **Valider la commande**. Dans **Suivi de commande**, cliquer sur **Actualiser** au besoin et montrer le nouveau hub dans **Expéditions**. Comparer les deux références. L’alerte écarte le hub saturé des nouvelles affectations et les colis déjà affectés y restent.
+5. **Promesse de livraison (1 minute).** Toujours dans **Suivi de commande**, sous chaque expédition, lire la promesse : « La moitié des colis comparables arrive avant le … (p50), neuf sur dix avant le … (p90) », avec la mention « colis synthétiques » et la base de 1 262 colis. Ces valeurs sont des **hypothèses** mesurées sur des données synthétiques. Pour un colis affecté au hub saturé avant l’alerte, cliquer sur **Actualiser** : la ligne devient « hub en tension : date non garantie » et la version 1 reste visible, barrée. La plateforme ne réécrit pas sa promesse, elle ajoute une version. À dire : la fenêtre est unique pour tous les hubs, c’est un choix de périmètre ; aucun taux de promesses tenues n’est calculé. Plan B : montrer le même historique par l’API (`GET /v1/shipments/{id}`, champ `promises`).
 
 ## Scène 3 — Panne de paiement et reprise de Spark (10 minutes)
 

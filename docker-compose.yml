@@ -257,6 +257,10 @@ services:
       DELIVERY_DB_PASSWORD: ${DELIVERY_DB_PASSWORD:?}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      PROMISE_P50_HOURS: ${PROMISE_P50_HOURS:-73}
+      PROMISE_P90_HOURS: ${PROMISE_P90_HOURS:-148}
+      PROMISE_BASIS_N: ${PROMISE_BASIS_N:-1262}
+      PROMISE_BASIS_LABEL: "${PROMISE_BASIS_LABEL:-1 262 colis livrés synthétiques du jeu de démonstration}"
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).close()"]
       interval: 10s

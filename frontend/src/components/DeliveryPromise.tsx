@@ -1,16 +1,25 @@
-import type { DeliveryPromiseData } from "../api/orders";
+import { formatDate } from "../api/format";
+import type { ShipmentPromise } from "../api/orders";
 
-const days = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+function thresholds({ promised_from, promised_to }: ShipmentPromise) {
+  return `La moitié des colis comparables arrive avant le ${formatDate(promised_from)} (p50), neuf sur dix avant le ${formatDate(promised_to)} (p90)`;
+}
 
-/** Emplacement de la promesse de livraison. N'affiche rien tant que l'API n'en fournit pas :
-    aucune valeur n'est calculée ni inventée dans l'interface. */
-export function DeliveryPromise({ promise }: { promise?: DeliveryPromiseData | null }) {
-  if (!promise) return null;
-  return <section className="panel panel-featured stack compact" aria-labelledby="delivery-promise-title">
-    <h2 id="delivery-promise-title">Promesse de livraison</h2>
-    <p><strong>Entre {days.format(promise.p50_days)} et {days.format(promise.p90_days)} jours</strong>
-      <span className="badge neutral">version {promise.version}</span></p>
-    <p className="muted">{promise.reason}</p>
-    {promise.synthetic && <p className="muted">Estimation fondée sur des colis synthétiques.</p>}
+export function DeliveryPromise({ promises, basisLabel }: { promises: ShipmentPromise[]; basisLabel: string }) {
+  const current = promises.at(-1);
+  const saturated = current?.reason === "HUB_SATURATED";
+  const initial = saturated ? promises.find(({ version }) => version === 1) : undefined;
+
+  return <section className="stack compact">
+    <h4>Promesse de livraison</h4>
+    {current ? <>
+      <div className="row"><span className="badge neutral">version {current.version}</span></div>
+      {saturated ? <p><strong>hub en tension : date non garantie</strong></p> : <p>{thresholds(current)}</p>}
+      {initial && <p className="muted"><s>
+        <span>version {initial.version}</span>{" · "}{thresholds(initial)}
+      </s></p>}
+    </> : <p>pas de promesse (commande importée)</p>}
+    <p className="muted">{basisLabel}</p>
+    <p className="muted">Base de référence constituée de colis synthétiques.</p>
   </section>;
 }

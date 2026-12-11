@@ -178,7 +178,7 @@ async def test_alert_marks_hub_saturated_once(repository, caplog):
         def commit(self, *, message, asynchronous):
             assert message is alert and asynchronous is False
             assert repository.hubs[hub_id].status == "SATURATED"
-            assert repository.commits == len(offsets) + 1
+            assert repository.commits == 2 * (len(offsets) + 1)
             offsets.append(message)
             if len(offsets) == 2:
                 loop.call_soon_threadsafe(stop.set)
@@ -232,7 +232,10 @@ async def test_unreadable_alert_is_counted_and_skipped(repository, caplog):
 
 
 async def test_alert_for_unknown_hub_warns_without_logging_message(repository, caplog):
-    consumer = AlertConsumer(DeliveryService(repository), "unused:9092")
+    service = DeliveryService(repository)
+    consumer = AlertConsumer(service, "unused:9092")
+    shipment = (await service.create("o", "c", (Line("sku", 1, "seller"),)))[0]["id"]
+    before = await repository.promises(shipment)
     event_id, hub_id = str(uuid4()), "H" * 64
     wire = json.dumps({
         "event_id": event_id, "event_type": "HubSaturationAlert", "schema_version": 1,
@@ -241,7 +244,7 @@ async def test_alert_for_unknown_hub_warns_without_logging_message(repository, c
     acknowledged = []
 
     async def ack():
-        assert repository.commits == 1
+        assert repository.commits == 2
         acknowledged.append(True)
 
     await consumer.process(wire, ack)
@@ -249,6 +252,45 @@ async def test_alert_for_unknown_hub_warns_without_logging_message(repository, c
     assert acknowledged == [True] and consumer.unreadable_messages == 0
     assert repository.processed_alerts == {event_id: hub_id}
     assert not repository.saturation_updates
+    assert await repository.promises(shipment) == before
     assert [record.levelno for record in caplog.records] == [logging.WARNING]
     assert "hub inconnu" in caplog.text
     assert hub_id not in caplog.text and event_id not in caplog.text and "0.85" not in caplog.text
+
+
+async def test_alert_revision_failure_preserves_saturation_and_offset_for_replay(repository, monkeypatch):
+    class LockTimeout(Exception):
+        sqlstate = "55P03"
+
+    service = DeliveryService(repository)
+    consumer = AlertConsumer(service, "unused:9092")
+    shipment = (await service.create("o", "c", (Line("sku", 1, "seller"),)))[0]
+    hub_id, event_id = shipment["hub_id"], uuid4()
+    wire = json.dumps({
+        "event_id": str(event_id), "event_type": "HubSaturationAlert", "schema_version": 1,
+        "occurred_at": "2026-11-24T00:00:00Z", "payload": {"hub_id": hub_id, "occupancy": 0.9, "threshold": 0.85},
+    }).encode()
+    acknowledged = []
+    revise = repository.revise_hub_promises
+    failure = DBAPIError("INSERT", {}, LockTimeout("Délai de verrou dépassé"))
+
+    async def fail_revision(event_id, hub_id):
+        await revise(event_id, hub_id)
+        raise failure
+
+    async def ack():
+        acknowledged.append(True)
+
+    monkeypatch.setattr(repository, "revise_hub_promises", fail_revision)
+    with pytest.raises(DBAPIError) as error:
+        await consumer.process(wire, ack)
+    assert error.value is failure
+    assert not acknowledged
+    assert (await service.hub(hub_id))["status"] == "SATURATED"
+    assert repository.processed_alerts == {str(event_id): hub_id}
+    assert [promise.version for promise in await repository.promises(shipment["id"])] == [1]
+
+    monkeypatch.setattr(repository, "revise_hub_promises", revise)
+    await consumer.process(wire, ack)
+    assert acknowledged == [True] and repository.saturation_updates == [hub_id]
+    assert [promise.source_event_id for promise in await repository.promises(shipment["id"])] == [None, event_id]

@@ -9,13 +9,13 @@ Le code est gelé le 13 décembre 2026 et le rendu a lieu le 17. Le 11 décembre
 
 État du dépôt à la rédaction (`origin/main`, vérifié par recherche dans `frontend/`, `services/`, `contracts/` et `docs/`) : aucune des fonctions restant coupées n'a de code, de contrat OpenAPI ou GraphQL, de table, de collection ni d'ADR. Le site public compte quatre pages (catalogue, produit, panier, commandes) plus la connexion et les crédits ; l'espace interne compte six onglets (matrice des exigences du dépôt, exigence `REQ-UI-TABS`).
 
-La promesse de livraison (S9, ADR 0014, « Enregistrer la promesse de livraison et la réviser sur saturation ») a le statut **proposé, en cours de fusion** : l'ADR n'est pour l'instant que sur la branche `orch/S9` (PR 89). Son fichier n'existe donc pas encore sur `main` ; **au moment de la fusion, remplacer la mention par un lien relatif `[ADR 0014](0014-promesse-de-livraison.md)`**. Elle est livrée en version minimale ; ses coupes sont décrites ci-dessous parce qu'elles obéissent au même raisonnement.
+La promesse de livraison (S9, [ADR 0014](0014-promesse-de-livraison.md), « Enregistrer la promesse de livraison et la réviser sur saturation ») est acceptée et fusionnée. Elle est livrée en version minimale ; ses coupes sont décrites ci-dessous parce qu'elles obéissent au même raisonnement.
 
 Les limites d'infrastructure déjà connues ne sont pas reprises ici : Kafka à un seul broker (voir l'[ADR 0003](0003-saturation-des-hubs.md)) et MinIO archivé en amont (voir les [ADR 0007](0007-images-produits-minio.md) et [0013](0013-react-et-minio-compile.md)).
 
 ### Promotions et meilleures ventes : construites
 
-Estimées d'abord à 3 à 5 jours (promotions) et 2 à 3 jours (meilleures ventes), ces deux fonctions sont finalement construites, en version réduite, les 11 et 12 décembre. Leurs décisions sont consignées à part : ADR 0016 (promotions) et ADR 0017 (meilleures ventes), **proposés, en cours de rédaction** au moment où cet ADR est écrit ; ils n'existent pas encore sur `main`, et ces mentions deviendront des liens relatifs à leur fusion. Cet ADR ne décrit donc ni leur périmètre ni leur contenu. Le temps est le facteur déterminant : le gel du 13 décembre laisse peu de marge, et ce choix se fait au détriment d'autres travaux (documentation, répétitions) ; c'est un arbitrage assumé, pas un oubli.
+Estimées d'abord à 3 à 5 jours (promotions) et 2 à 3 jours (meilleures ventes), ces deux fonctions sont finalement construites, en version réduite, les 11 et 12 décembre. Leurs décisions sont consignées à part : [ADR 0016](0016-promotions.md) (promotions) et [ADR 0017](0017-meilleures-ventes.md) (meilleures ventes), tous deux proposés. Cet ADR ne décrit donc ni leur périmètre ni leur contenu. Le temps est le facteur déterminant : le gel du 13 décembre laisse peu de marge, et ce choix se fait au détriment d'autres travaux (documentation, répétitions) ; c'est un arbitrage assumé, pas un oubli.
 
 ## Options étudiées
 
@@ -43,7 +43,7 @@ Raisons communes : aucune n'est exigée par le sujet (matrice des exigences du d
 
 ### Coupes de l'étape S9 (promesse de livraison)
 
-Source : cahier des charges de l'étape S9, section « Ce qui est coupé », et ADR 0014 (proposé, en cours de fusion).
+Source : cahier des charges de l'étape S9, section « Ce qui est coupé », et [ADR 0014](0014-promesse-de-livraison.md).
 
 | Fonction | Pourquoi coupée | Pour la faire |
 |---|---|---|
@@ -57,7 +57,7 @@ Restent aussi coupés en S9 : le calcul rétroactif pour les colis importés, la
 ### Ce qui reste visible
 
 - Les fonctions restant coupées n'ont **aucune** page, route ni donnée affichée dans `origin/main` à la date de rédaction. Rien n'y est simulé.
-- Les onglets « Promotions » et « Meilleures ventes » sont construits (ADR 0016 et 0017, proposés, en cours) ; la page d'attente provisoire du travail front n'est plus d'actualité.
+- Les onglets « Promotions » et « Meilleures ventes » sont construits ([ADR 0016](0016-promotions.md) et [ADR 0017](0017-meilleures-ventes.md), proposés) ; la page d'attente provisoire du travail front n'est plus d'actualité.
 - La promesse de livraison reste visible, avec ses limites (ADR 0014).
 
 ## Conséquences

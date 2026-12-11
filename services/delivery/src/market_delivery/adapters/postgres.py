@@ -14,6 +14,8 @@ from market_delivery.domain.model import (
     InconsistentOccupancy,
     Line,
     Outcome,
+    Promise,
+    PromiseReason,
     Shipment,
     ShipmentActivity,
     Status,
@@ -159,6 +161,34 @@ class PostgresTransaction:
             {"event_id": event_id, "hub": hub_id})
         return bool(result.scalar_one())
 
+    async def alert_recorded(self, event_id: UUID, hub_id: str) -> bool:
+        result = await self.connection.execute(text("""SELECT EXISTS (
+            SELECT 1 FROM delivery.processed_alerts WHERE event_id = :event_id AND hub_id = :hub
+        )"""), {"event_id": event_id, "hub": hub_id})
+        return bool(result.scalar_one())
+
+    async def revise_hub_promises(self, event_id: UUID, hub_id: str) -> None:
+        await self.connection.execute(text("SET LOCAL lock_timeout = '2s'"))
+        await self.connection.execute(text("""WITH locked_shipments AS MATERIALIZED (
+            SELECT id FROM delivery.shipments
+            WHERE hub_id = :hub AND status NOT IN ('DELIVERED', 'RETURNED')
+            ORDER BY id FOR KEY SHARE
+        )
+        INSERT INTO delivery.promises
+            (shipment_id, version, promised_from, promised_to, basis_n, reason, source_event_id, made_at)
+        SELECT shipment.id, latest.version + 1, latest.promised_from, latest.promised_to,
+               latest.basis_n, 'HUB_SATURATED', CAST(:event_id AS uuid), now()
+        FROM locked_shipments AS shipment
+        JOIN LATERAL (
+            SELECT version, promised_from, promised_to, basis_n, reason
+            FROM delivery.promises
+            WHERE shipment_id = shipment.id
+            ORDER BY version DESC LIMIT 1
+        ) AS latest ON true
+        WHERE latest.reason <> 'HUB_SATURATED'
+        ORDER BY shipment.id
+        ON CONFLICT DO NOTHING"""), {"event_id": event_id, "hub": hub_id})
+
     async def release_place(self, hub_id: str) -> None:
         result = await self.connection.execute(text("""UPDATE delivery.hub_occupancy
             SET occupied = occupied - 1, updated_at = now()
@@ -185,6 +215,32 @@ class PostgresTransaction:
         await self.connection.execute(text("""INSERT INTO delivery.shipment_items (shipment_id, sku, quantity)
             VALUES (:shipment, :sku, :quantity)"""),
             [{"shipment": shipment.id, "sku": line.sku, "quantity": line.quantity} for line in lines])
+
+    async def insert_promise(self, shipment_id: str, promise: Promise) -> None:
+        await self.connection.execute(text("""INSERT INTO delivery.promises
+            (shipment_id, version, promised_from, promised_to, basis_n, reason, source_event_id, made_at)
+            VALUES (:shipment_id, :version, :promised_from, :promised_to, :basis_n, :reason,
+                    :source_event_id, :made_at)"""),
+            {"shipment_id": shipment_id, "version": promise.version, "promised_from": promise.promised_from,
+             "promised_to": promise.promised_to, "basis_n": promise.basis_n, "reason": promise.reason.value,
+             "source_event_id": promise.source_event_id, "made_at": promise.made_at})
+
+    async def promises(self, shipment_id: str) -> list[Promise]:
+        result = await self.connection.execute(text("""SELECT version, promised_from, promised_to, basis_n,
+            reason, source_event_id, made_at FROM delivery.promises
+            WHERE shipment_id = :shipment_id ORDER BY version"""), {"shipment_id": shipment_id})
+        return [
+            Promise(
+                version=row["version"],
+                promised_from=row["promised_from"],
+                promised_to=row["promised_to"],
+                basis_n=row["basis_n"],
+                reason=PromiseReason(row["reason"]),
+                source_event_id=row["source_event_id"],
+                made_at=row["made_at"],
+            )
+            for row in result.mappings()
+        ]
 
     async def set_status(self, event: Event) -> None:
         await self.connection.execute(text("UPDATE delivery.shipments SET status = :status, updated_at = now() "

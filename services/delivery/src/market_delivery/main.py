@@ -20,7 +20,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine = create_engine(settings)
     instrument_engine(engine, tracer_provider=app.state.market_telemetry_provider)
     repository = PostgresDelivery(engine)
-    service = DeliveryService(repository, shipment_delay_minutes=settings.shipment_delay_minutes)
+    service = DeliveryService(
+        repository,
+        shipment_delay_minutes=settings.shipment_delay_minutes,
+        promise_p50_hours=settings.promise_p50_hours,
+        promise_p90_hours=settings.promise_p90_hours,
+        promise_basis_n=settings.promise_basis_n,
+        promise_basis_label=settings.promise_basis_label,
+    )
     consumer = EventConsumer(service, settings.kafka_bootstrap_servers)
     alert_consumer = AlertConsumer(service, settings.kafka_bootstrap_servers)
     app.state.repository, app.state.service = repository, service

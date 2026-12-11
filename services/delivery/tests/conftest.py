@@ -3,9 +3,10 @@ from collections import defaultdict
 from contextlib import asynccontextmanager
 from copy import deepcopy
 from dataclasses import replace
+from datetime import UTC, datetime
 
 import pytest
-from market_delivery.domain.model import TERMINAL, Hub, InconsistentOccupancy, ShipmentActivity
+from market_delivery.domain.model import TERMINAL, Hub, InconsistentOccupancy, PromiseReason, ShipmentActivity
 
 
 @pytest.fixture
@@ -18,6 +19,7 @@ class MemoryRepository:
     def __init__(self):
         self.shipments = {}
         self.events = {}
+        self.shipment_promises = defaultdict(list)
         self.outcomes = {}
         self.hubs = {"HUB-LOC-1": Hub("HUB-LOC-1", 300, 0), "HUB-TEST-10": Hub("HUB-TEST-10", 10, 0)}
         self.links = {}
@@ -32,7 +34,7 @@ class MemoryRepository:
     async def transaction(self):
         async with self.lock:
             snapshot = deepcopy((self.shipments, self.events, self.outcomes, self.hubs, self.manual,
-                                 self.processed_alerts, self.saturation_updates))
+                                 self.processed_alerts, self.saturation_updates, self.shipment_promises))
             try:
                 yield self
                 if self.fail_commit:
@@ -40,7 +42,7 @@ class MemoryRepository:
                 self.commits += 1
             except BaseException:
                 (self.shipments, self.events, self.outcomes, self.hubs, self.manual,
-                 self.processed_alerts, self.saturation_updates) = snapshot
+                 self.processed_alerts, self.saturation_updates, self.shipment_promises) = snapshot
                 raise
 
     async def ready(self):
@@ -113,6 +115,22 @@ class MemoryRepository:
             self.saturation_updates.append(hub_id)
         return known
 
+    async def alert_recorded(self, event_id, hub_id):
+        return self.processed_alerts.get(str(event_id)) == hub_id
+
+    async def revise_hub_promises(self, event_id, hub_id):
+        for shipment in self.shipments.values():
+            if shipment.hub_id != hub_id or shipment.status in TERMINAL:
+                continue
+            promises = await self.promises(shipment.id)
+            if not promises or promises[-1].reason == PromiseReason.HUB_SATURATED:
+                continue
+            latest = promises[-1]
+            await self.insert_promise(shipment.id, replace(
+                latest, version=latest.version + 1, reason=PromiseReason.HUB_SATURATED,
+                source_event_id=event_id, made_at=datetime.now(UTC),
+            ))
+
     async def release_place(self, hub_id):
         hub = self.hubs[hub_id]
         if hub.occupied < 1:
@@ -127,6 +145,12 @@ class MemoryRepository:
 
     async def insert_shipment(self, shipment, lines):
         self.shipments[shipment.id] = shipment
+
+    async def insert_promise(self, shipment_id, promise):
+        self.shipment_promises[shipment_id].append(promise)
+
+    async def promises(self, shipment_id):
+        return sorted(self.shipment_promises.get(shipment_id, []), key=lambda promise: promise.version)
 
     async def set_status(self, event):
         self.shipments[event.shipment_id] = replace(self.shipments[event.shipment_id], status=event.status)

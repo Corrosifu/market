@@ -16,6 +16,10 @@ Le schéma PostgreSQL est `delivery`, le rôle est `delivery_svc`.
 | `KAFKA_BOOTSTRAP_SERVERS` | `kafka:9092` |
 | `LOG_LEVEL` | `INFO` |
 | `SHIPMENT_DELAY_MINUTES` | `120` |
+| `PROMISE_P50_HOURS` | `73` (hypothèse) |
+| `PROMISE_P90_HOURS` | `148` (hypothèse, refusé s'il est inférieur au p50) |
+| `PROMISE_BASIS_N` | `1262` |
+| `PROMISE_BASIS_LABEL` | `1 262 colis livrés synthétiques du jeu de démonstration` (doit contenir « synthétique ») |
 
 `python -m market_delivery.openapi` exporte le contrat sans connexion externe.
 L'export impose LF et accepte un chemin de destination pour les tests, qui
@@ -46,6 +50,22 @@ Les scripts de migration utilisent une instruction par appel Alembic.
 Ces lectures et le détail d'un hub sont réservés à `INTERNAL_READERS`.
 Les clients peuvent lire leurs propres expéditions. Les affectations et
 l'application d'événements via HTTP exigent `LOGISTICS_WRITERS`.
+
+## Promesse de livraison
+
+Le registre `delivery.promises` est en ajout seul (migration `delivery_0004`) : un
+déclencheur refuse tout `UPDATE`, y compris pour `delivery_svc`. La version 1 est
+écrite dans la transaction de création de l'expédition : `promised_from` et
+`promised_to` valent `created_at` plus `PROMISE_P50_HOURS` et `PROMISE_P90_HOURS`.
+Un rejeu de création n'écrit rien. Quand Spark déclare un hub saturé, une seconde
+transaction ajoute une version `HUB_SATURATED` à chaque expédition ouverte du hub
+(même fenêtre, même base, aucun retard chiffré), une seule fois par alerte
+(`UNIQUE (shipment_id, source_event_id)`). Si cette seconde transaction échoue,
+l'alerte n'est pas acquittée et Kafka la rejoue ; la saturation du hub, elle, est
+déjà validée. Le détail `GET /v1/shipments/{id}` renvoie `promises` (toutes les
+versions) et `basis_label` ; une expédition importée a `promises: []`.
+Les valeurs sont des **hypothèses** mesurées sur des colis synthétiques, pas un
+engagement tenu. Voir l'[ADR 0014](../../docs/adr/0014-promesse-de-livraison.md).
 
 ## État, occupation et reprise
 

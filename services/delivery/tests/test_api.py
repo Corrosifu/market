@@ -1,12 +1,13 @@
 import json
 from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 from market_delivery.application.service import DeliveryService
-from market_delivery.domain.model import Hub
+from market_delivery.domain.model import Hub, Shipment, Status
 from market_delivery.main import create_app
 from market_delivery.openapi import export
 
@@ -34,6 +35,18 @@ def test_other_customer_cannot_read_shipments(repository):
         assert client.get(path, headers={"X-User-Id": "customer-a", "X-User-Role": "client"}).status_code == 200
         assert client.get(path, headers={"X-User-Id": "other", "X-User-Role": "ops"}).status_code == 200
     assert client.get("/v1/shipments/unknown", headers={"X-User-Id": "ops", "X-User-Role": "ops"}).status_code == 404
+
+
+def test_imported_shipment_detail_has_an_empty_promise_list(repository):
+    imported_at = datetime(2026, 5, 1, tzinfo=UTC)
+    shipment = Shipment("importée", "order-a", "customer-a", "seller-a", Status.DELIVERED,
+                        None, imported_at, imported_at)
+    repository.shipments[shipment.id] = shipment
+    response = client_for(repository).get(f"/v1/shipments/{shipment.id}",
+                                          headers={"X-User-Id": "customer-a", "X-User-Role": "client"})
+
+    assert response.status_code == 200
+    assert response.json()["promises"] == []
 
 
 def test_ops_guard_precedes_event_or_hub_write_and_api_uses_same_event_deduplication(repository):

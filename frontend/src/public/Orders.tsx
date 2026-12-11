@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { HttpError } from "../api/client";
 import { formatAmount, formatDate } from "../api/format";
-import { getOrder, getOrders, getShipment, getShipments, type Order, type Shipment } from "../api/orders";
+import { getOrder, getOrders, getShipment, getShipments, type Order, type Shipment, type ShipmentDetail } from "../api/orders";
 import { useResource } from "../app/resource";
 import { DeliveryPromise } from "../components/DeliveryPromise";
 import { Empty, Failure, Loading } from "../components/Feedback";
@@ -18,7 +18,9 @@ interface ProtectedRead {
   onExpired: () => void;
 }
 
-function useProtectedResource<T>(key: string, load: (signal: AbortSignal) => Promise<T>, onExpired: () => void) {
+function useProtectedResource<T>(
+  key: string, load: (signal: AbortSignal) => Promise<T>, onExpired: () => void, retainWithin?: string,
+) {
   return useResource(key, async (signal) => {
     try {
       return await load(signal);
@@ -26,7 +28,7 @@ function useProtectedResource<T>(key: string, load: (signal: AbortSignal) => Pro
       if (!signal.aborted && error instanceof HttpError && error.status === 401) onExpired();
       throw error;
     }
-  });
+  }, retainWithin);
 }
 
 export function Orders({ token, onExpired }: ProtectedRead) {
@@ -66,6 +68,7 @@ export function Orders({ token, onExpired }: ProtectedRead) {
 }
 
 export function OrderPage({ id, token, back, onExpired }: ProtectedRead & { id: string; back: string }) {
+  const [detailRevision, setDetailRevision] = useState(0);
   const key = JSON.stringify([token, id]);
   const order = useProtectedResource(key, (signal) => getOrder(id, token, signal), onExpired);
   const shipments = useProtectedResource(key, (signal) => getShipments(id, token, signal), onExpired);
@@ -76,12 +79,17 @@ export function OrderPage({ id, token, back, onExpired }: ProtectedRead & { id: 
   const live = orderData !== undefined && !finished;
   const updatedAt = useUpdatedAt(shipmentData ?? orderData);
 
+  function refreshTracking() {
+    order.refresh();
+    shipments.refresh();
+    setDetailRevision((revision) => revision + 1);
+  }
+
   useEffect(() => {
     if (!live) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === "hidden") return;
-      order.refresh();
-      shipments.refresh();
+      refreshTracking();
     }, LIVE_INTERVAL_MS);
     return () => window.clearInterval(timer);
   }, [live]);
@@ -90,7 +98,7 @@ export function OrderPage({ id, token, back, onExpired }: ProtectedRead & { id: 
     <a className="text-link" href={back}>{back === "#/commandes" ? "Retour à mes commandes" : "Retour au catalogue"}</a>
     <div className="section-heading">
       <h1>Suivi de commande</h1>
-      <button className="button" type="button" onClick={() => { order.refresh(); shipments.refresh(); }}>Actualiser</button>
+      <button className="button" type="button" onClick={refreshTracking}>Actualiser</button>
     </div>
     {live && <LiveIndicator updatedAt={updatedAt} />}
     {orderData && finished && <p className="muted">Suivi terminé : plus d’actualisation automatique.</p>}
@@ -98,10 +106,7 @@ export function OrderPage({ id, token, back, onExpired }: ProtectedRead & { id: 
     {order.state.kind === "error" && <Failure error={order.state.error} retry={order.refresh} />}
     {order.state.kind === "stale" && <Failure error={order.state.error} retry={order.refresh} stale />}
     {"data" in order.state && <div className="split">
-      <div className="stack">
-        <OrderSummary order={order.state.data} />
-        <DeliveryPromise promise={order.state.data.delivery_promise} />
-      </div>
+      <OrderSummary order={order.state.data} />
       <section className="panel stack" aria-labelledby="tracking-title">
         <h2 id="tracking-title">Expéditions</h2>
         {shipments.state.kind === "loading" && <Loading label="Chargement du suivi" />}
@@ -110,7 +115,7 @@ export function OrderPage({ id, token, back, onExpired }: ProtectedRead & { id: 
         {shipmentData && (shipmentData.length ? <ul className="plain-list shipment-list">
           {shipmentData.map((shipment, index) => <li key={shipment.id}>
             <Timeline shipment={shipment} index={index + 1} total={shipmentData.length}
-              token={token} onExpired={onExpired} />
+              token={token} onExpired={onExpired} detailRevision={detailRevision} />
           </li>)}
         </ul> : <Empty>Aucune expédition pour cette commande.</Empty>)}
       </section>
@@ -176,12 +181,7 @@ function LiveIndicator({ updatedAt }: { updatedAt?: number }) {
   </p>;
 }
 
-function ShipmentHistory({ id, token, onExpired }: ProtectedRead & { id: string }) {
-  const history = useProtectedResource(JSON.stringify([token, id]), (signal) => getShipment(id, token, signal), onExpired);
-  if (history.state.kind === "loading") return <Loading label="Chargement de l’historique" />;
-  if (history.state.kind === "error") return <Failure error={history.state.error} retry={history.refresh} />;
-  if (!("data" in history.state)) return null;
-  const events = history.state.data.history;
+function ShipmentHistory({ events }: { events: ShipmentDetail["history"] }) {
   return events.length ? <ol className="plain-list shipment-history">
     {events.map(({ status, occurred_at }, index) => <li key={`${status}-${occurred_at}-${index}`}>
       <time className="muted" dateTime={occurred_at}>{formatDate(occurred_at)}</time>{" "}
@@ -190,10 +190,14 @@ function ShipmentHistory({ id, token, onExpired }: ProtectedRead & { id: string 
   </ol> : <Empty>Aucun événement enregistré.</Empty>;
 }
 
-function Timeline({ shipment, index, total, token, onExpired }: ProtectedRead & {
-  shipment: Shipment; index: number; total: number;
+function Timeline({ shipment, index, total, token, onExpired, detailRevision }: ProtectedRead & {
+  shipment: Shipment; index: number; total: number; detailRevision: number;
 }) {
   const [open, setOpen] = useState(false);
+  const detail = useProtectedResource(JSON.stringify([token, shipment.id, detailRevision]),
+    (signal) => getShipment(shipment.id, token, signal),
+    onExpired, JSON.stringify([token, shipment.id]));
+  const detailData = "data" in detail.state ? detail.state.data : undefined;
   const current = progress[shipment.status];
   const tone = shipment.status === "DELIVERED" ? "ok"
     : shipment.status === "FAILED_ATTEMPT" || shipment.status === "RETURNED" ? "critical" : "neutral";
@@ -210,9 +214,13 @@ function Timeline({ shipment, index, total, token, onExpired }: ProtectedRead & 
         <span className="visually-hidden">{index < current ? " (terminée)" : index > current ? " (à venir)" : ""}</span>
       </li>)}
     </ol>}
+    {detail.state.kind === "loading" && <Loading label="Chargement du détail du colis" />}
+    {detail.state.kind === "error" && <Failure error={detail.state.error} retry={detail.refresh} />}
+    {detail.state.kind === "stale" && <Failure error={detail.state.error} retry={detail.refresh} stale />}
+    {detailData && <DeliveryPromise promises={detailData.promises} basisLabel={detailData.basis_label} />}
     <details onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>Historique du colis</summary>
-      {open && <ShipmentHistory id={shipment.id} token={token} onExpired={onExpired} />}
+      {open && detailData && <ShipmentHistory events={detailData.history} />}
     </details>
   </section>;
 }

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from market_common.roles import CUSTOMERS, INTERNAL_READERS, LOGISTICS_WRITERS, has_role
 from market_delivery.application.service import DeliveryService
-from market_delivery.domain.model import Event, Line, OrderShipmentState, Status
+from market_delivery.domain.model import Event, Line, OrderShipmentState, Promise, Status
 from market_delivery.validation import HUB_ID_MAX_LENGTH, NoNulText
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -66,6 +66,8 @@ class History(BaseModel):
 
 class Detail(Summary):
     history: list[History]
+    promises: list[Promise]
+    basis_label: str
 
 
 class ShipmentOrderState(BaseModel):

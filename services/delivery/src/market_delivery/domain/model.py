@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
+from uuid import UUID
 
 
 class Status(StrEnum):
@@ -83,6 +84,22 @@ class Shipment:
     def summary(self) -> dict[str, object]:
         return {"id": self.id, "order_id": self.order_id, "seller_id": self.seller_id,
                 "status": self.status.value, "hub_id": self.hub_id}
+
+
+class PromiseReason(StrEnum):
+    INITIAL = "INITIAL"
+    HUB_SATURATED = "HUB_SATURATED"
+
+
+@dataclass(frozen=True)
+class Promise:
+    version: int
+    promised_from: datetime
+    promised_to: datetime
+    basis_n: int
+    reason: PromiseReason
+    source_event_id: UUID | None
+    made_at: datetime
 
 
 @dataclass(frozen=True)

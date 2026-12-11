@@ -1,5 +1,5 @@
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -17,15 +17,39 @@ async def make_shipment(service):
 
 
 async def test_shipment_creation_is_idempotent_per_order_and_seller(repository):
-    service = DeliveryService(repository)
+    service = DeliveryService(repository, promise_p50_hours=5, promise_p90_hours=12, promise_basis_n=30)
     first = await service.create("order-a", "customer-a", LINES)
     assert len(first) == 2 and {s["seller_id"] for s in first} == {"seller-a", "seller-b"}
     assert all(s["status"] == "CREATED" for s in first)
     assert await service.create("order-a", "customer-a", tuple(reversed(LINES))) == first
     assert len(repository.shipments) == 2 and repository.hubs["HUB-LOC-1"].occupied == 2
+    for shipment in repository.shipments.values():
+        [promise] = repository.shipment_promises[shipment.id]
+        assert promise.version == 1 and promise.reason == "INITIAL" and promise.source_event_id is None
+        assert promise.promised_from == shipment.created_at + timedelta(hours=5)
+        assert promise.promised_to == shipment.created_at + timedelta(hours=12)
+        assert promise.basis_n == 30
     with pytest.raises(ValueError, match="différentes"):
         await service.create("order-a", "customer-a", (Line("sku-other", 1, "seller-a"),))
     assert repository.hubs["HUB-LOC-1"].occupied == 2
+
+
+async def test_promise_insert_failure_rolls_back_shipment_creation(repository, monkeypatch):
+    insert_promise = repository.insert_promise
+
+    async def fail_for_second_shipment(shipment_id, promise):
+        if repository.shipments[shipment_id].seller_id == "seller-b":
+            raise RuntimeError("Écriture de la promesse interrompue")
+        await insert_promise(shipment_id, promise)
+
+    monkeypatch.setattr(repository, "insert_promise", fail_for_second_shipment)
+    with pytest.raises(RuntimeError, match="Écriture de la promesse"):
+        await DeliveryService(repository).create("order-a", "customer-a", LINES)
+
+    assert not repository.shipments
+    assert not repository.events
+    assert not repository.shipment_promises
+    assert repository.hubs["HUB-LOC-1"].occupied == 0
 
 
 async def test_duplicate_event_id_is_applied_once_and_replays_first_outcome(repository):

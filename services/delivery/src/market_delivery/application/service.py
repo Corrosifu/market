@@ -7,13 +7,21 @@ from uuid import UUID, uuid4
 
 from market_common.roles import CUSTOMERS, INTERNAL_READERS, has_role
 from market_delivery.application.ports import Repository
-from market_delivery.config import DEFAULT_SHIPMENT_DELAY_MINUTES
+from market_delivery.config import (
+    DEFAULT_PROMISE_BASIS_LABEL,
+    DEFAULT_PROMISE_BASIS_N,
+    DEFAULT_PROMISE_P50_HOURS,
+    DEFAULT_PROMISE_P90_HOURS,
+    DEFAULT_SHIPMENT_DELAY_MINUTES,
+)
 from market_delivery.domain.model import (
     TERMINAL,
     Event,
     InvalidTransition,
     Line,
     Outcome,
+    Promise,
+    PromiseReason,
     Shipment,
     Status,
     order_shipment_state,
@@ -42,10 +50,18 @@ class DeliveryService:
         repository: Repository,
         *,
         shipment_delay_minutes: int = DEFAULT_SHIPMENT_DELAY_MINUTES,
+        promise_p50_hours: int = DEFAULT_PROMISE_P50_HOURS,
+        promise_p90_hours: int = DEFAULT_PROMISE_P90_HOURS,
+        promise_basis_n: int = DEFAULT_PROMISE_BASIS_N,
+        promise_basis_label: str = DEFAULT_PROMISE_BASIS_LABEL,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self.repository = repository
         self.shipment_delay_minutes = shipment_delay_minutes
+        self.promise_p50_hours = promise_p50_hours
+        self.promise_p90_hours = promise_p90_hours
+        self.promise_basis_n = promise_basis_n
+        self.promise_basis_label = promise_basis_label
         self.clock = clock
 
     async def apply_alert(self, event_id: UUID, hub_id: str) -> None:
@@ -53,6 +69,11 @@ class DeliveryService:
             known = await tx.mark_saturated(event_id, hub_id)
         if not known:
             logger.warning("alerte de saturation pour un hub inconnu")
+            return
+        # La saturation doit être validée avant toute attente sur les expéditions.
+        async with self.repository.transaction() as tx:
+            if await tx.alert_recorded(event_id, hub_id):
+                await tx.revise_hub_promises(event_id, hub_id)
 
     async def create(self, order_id: str, customer_id: str, lines: tuple[Line, ...]) -> list[dict[str, object]]:
         canonical = sorted((line.seller_id, line.sku, line.quantity) for line in lines)
@@ -71,6 +92,15 @@ class DeliveryService:
                                     await tx.automatic_hub(), now, now, fingerprint)
                 await tx.insert_shipment(shipment, tuple(line for line in lines if line.seller_id == seller))
                 await tx.append_history(Event(str(uuid4()), shipment.id, Status.CREATED, now, shipment.hub_id))
+                await tx.insert_promise(shipment.id, Promise(
+                    version=1,
+                    promised_from=shipment.created_at + timedelta(hours=self.promise_p50_hours),
+                    promised_to=shipment.created_at + timedelta(hours=self.promise_p90_hours),
+                    basis_n=self.promise_basis_n,
+                    reason=PromiseReason.INITIAL,
+                    source_event_id=None,
+                    made_at=shipment.created_at,
+                ))
                 results.append(shipment.summary())
             return results
 
@@ -87,7 +117,11 @@ class DeliveryService:
             shipment = await tx.shipment(shipment_id)
             if shipment is None or not can_read(shipment, user_id, role):
                 raise NotFound("Expédition inconnue")
-            return shipment.summary() | {"history": await tx.history(shipment_id)}
+            return shipment.summary() | {
+                "history": await tx.history(shipment_id),
+                "promises": await tx.promises(shipment_id),
+                "basis_label": self.promise_basis_label,
+            }
 
     async def states_by_order(self, order_ids: list[str]) -> list[dict[str, object]]:
         async with self.repository.transaction() as tx:
