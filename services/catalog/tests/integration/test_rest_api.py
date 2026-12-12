@@ -93,8 +93,9 @@ def test_text_search_bounds_request_and_database_work(app_factory: Callable[...,
 
     class ProductFinds(monitoring.CommandListener):
         def started(self, event: monitoring.CommandStartedEvent) -> None:
-            if event.command_name == "find" and event.command["find"] == "products":
-                finds.append(dict(event.command))
+            if event.command_name == "aggregate" and event.command["aggregate"] == "products":
+                # La liste est une agrégation : `$match` en tête porte le filtre, `maxTimeMS` borne la recherche.
+                finds.append({**event.command, "filter": event.command["pipeline"][0]["$match"]})
 
         def succeeded(self, event: monitoring.CommandSucceededEvent) -> None:
             pass

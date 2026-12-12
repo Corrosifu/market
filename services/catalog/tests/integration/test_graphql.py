@@ -30,7 +30,9 @@ class FindCounter(monitoring.CommandListener):
         self.seller_filters: list[Any] = []
 
     def started(self, event: monitoring.CommandStartedEvent) -> None:
-        if event.command_name == "find":
+        if event.command_name == "aggregate":  # la liste des produits est une agrégation (tri vitrine)
+            self.finds[event.command["aggregate"]] += 1
+        elif event.command_name == "find":
             collection = event.command["find"]
             self.finds[collection] += 1
             if collection == "sellers":
