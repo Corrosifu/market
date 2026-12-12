@@ -1,182 +1,158 @@
-﻿[
-    {
-        "id":  "PRD_064f206dd2f6b041fbc2",
-        "titre":  "Set de housses de siège Fallowby, gamme Connectée",
-        "categorie":  "automotive",
-        "raison":  "Visuel net sur fond blanc, produit entier (CLIP 0.99-1.00, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "seat-cover-4502c2_0"
-    },
-    {
-        "id":  "PRD_ba5ecfe7d8d13123b540",
-        "titre":  "Casquette de baseball Harrowgate, gamme Premium",
-        "categorie":  "clothing",
-        "raison":  "Visuel net, produit isolé (CLIP 1.00-1.00, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "baseball-cap-d4bcce_5"
-    },
-    {
-        "id":  "PRD_3b01fa2f32ff5c67a93f",
-        "titre":  "Enceinte Bluetooth Marlow Bay, gamme Connectée",
-        "categorie":  "electronics",
-        "raison":  "Photo catalogue nette, bon cadrage (CLIP 0.98-0.99, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "bluetooth-speaker-f04a62_5",
-        "promotion_pct":  25,
-        "promo_percent":  25
-    },
-    {
-        "id":  "PRD_23c67f2d5aac6a85a382",
-        "titre":  "Souris sans fil Yarrowby, gamme Premium",
-        "categorie":  "electronics",
-        "raison":  "Photo catalogue nette, bon cadrage (CLIP 1.00-1.00, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "wireless-mouse-2b94c9_5"
-    },
-    {
-        "id":  "PRD_3321ef1a2457555684ca",
-        "titre":  "Batterie externe 20 000 mAh Ostrava Lane, gamme Pro",
-        "categorie":  "electronics",
-        "raison":  "Photo catalogue nette, bon cadrage (CLIP 0.95-0.96, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "power-bank-317b0d_2"
-    },
-    {
-        "id":  "PRD_470608816c634ff3c18b",
-        "titre":  "Bibliothèque Mosswick, gamme Compacte",
-        "categorie":  "furniture",
-        "raison":  "Meuble entier, fond blanc, cadrage propre (CLIP 0.99-1.00, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "bookshelf-8e4355_0"
-    },
-    {
-        "id":  "PRD_642824645dc18c45c225",
-        "titre":  "Chaise de bureau Northgrain, gamme Studio",
-        "categorie":  "furniture",
-        "raison":  "Meuble entier, fond blanc, cadrage propre (CLIP 1.00-1.00, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "office-chair-c9a9d5_5",
-        "promotion_pct":  20,
-        "promo_percent":  20
-    },
-    {
-        "id":  "PRD_77d0b37e59f20fe05a86",
-        "titre":  "Meuble à chaussures Zephyra, gamme Alpine",
-        "categorie":  "furniture",
-        "raison":  "Meuble entier, fond blanc, cadrage propre (CLIP 0.98-0.99, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "shoe-rack-7e52fa_0"
-    },
-    {
-        "id":  "PRD_52f035346d909ddbee96",
-        "titre":  "Lot de 6 rouleaux d\u0027essuie-tout Marlow Bay, gamme Studio",
-        "categorie":  "health_household",
-        "raison":  "Emballage lisible, fond blanc (CLIP 0.95-0.99, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "paper-towels-f57b8d_0"
-    },
-    {
-        "id":  "PRD_b9d7908d8cff7591fbc0",
-        "titre":  "Lessive Northgrain, gamme Éco",
-        "categorie":  "health_household",
-        "raison":  "Emballage lisible, fond blanc (CLIP 0.98-1.00, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "laundry-detergent-5e8183_0"
-    },
-    {
-        "id":  "PRD_e714b55487d63ad7a0e0",
-        "titre":  "Arbre à chat griffoir Isleworth Lab, gamme Max",
-        "categorie":  "pet_supplies",
-        "raison":  "Produit entier et identifiable (CLIP 0.98-0.98, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "cat-scratching-post-91a1a1_3",
-        "promotion_pct":  35,
-        "promo_percent":  35
-    },
-    {
-        "id":  "PRD_74019fabb3c714956665",
-        "titre":  "Litière agglomérante pour chat Kestrel Works, gamme Mini",
-        "categorie":  "pet_supplies",
-        "raison":  "Produit entier et identifiable (CLIP 0.98-1.00, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "clumping-cat-litter-2974d2_0"
-    },
-    {
-        "id":  "PRD_b613a3198c1574e30597",
-        "titre":  "Croquettes pour chien 5 kg Cindermoor, gamme Quotidienne",
-        "categorie":  "pet_supplies",
-        "raison":  "Produit entier et identifiable (CLIP 0.99-1.00, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "dog-food-d5574d_1"
-    },
-    {
-        "id":  "PRD_8bb71bfe7215d60b8814",
-        "titre":  "Sandales Wrenfield, gamme Essentielle",
-        "categorie":  "shoes",
-        "raison":  "Chaussure isolée, bon contraste (CLIP 0.99-1.00, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "sandals-738bdd_0"
-    },
-    {
-        "id":  "PRD_8e53a79df9ee7ee77238",
-        "titre":  "Baskets en toile Fennick, gamme Mini",
-        "categorie":  "shoes",
-        "raison":  "Chaussure isolée, bon contraste (CLIP 1.00-1.00, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "canvas-sneakers-6d382a_1",
-        "promotion_pct":  15,
-        "promo_percent":  15
-    },
-    {
-        "id":  "PRD_1acdf52e4d4be3795863",
-        "titre":  "Chaussures de randonnée Isleworth Lab, gamme Connectée",
-        "categorie":  "shoes",
-        "raison":  "Chaussure isolée, bon contraste (CLIP 0.95-0.98, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "hiking-boots-257638_0"
-    },
-    {
-        "id":  "PRD_b774a0ba278f1e604e3a",
-        "titre":  "Set d\u0027haltères Norvale, gamme Légère",
-        "categorie":  "sports_outdoors",
-        "raison":  "Produit net, couleurs vives (CLIP 1.00-1.00, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "dumbbell-9315c1_3",
-        "promotion_pct":  40,
-        "promo_percent":  40
-    },
-    {
-        "id":  "PRD_901d390d6225c9a30204",
-        "titre":  "Set de bandes élastiques Zephyra, gamme Voyage",
-        "categorie":  "sports_outdoors",
-        "raison":  "Produit net, couleurs vives (CLIP 0.99-1.00, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "resistance-bands-1222ee_2"
-    },
-    {
-        "id":  "PRD_df8e864c83420fb93f91",
-        "titre":  "Mètre ruban 5 m Rookwood, gamme Max",
-        "categorie":  "tools_home_improvement",
-        "raison":  "Produit isolé, très net (CLIP 0.99-1.00, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "tape-measure-479e25_3"
-    },
-    {
-        "id":  "PRD_c5815546ec665f2bb6db",
-        "titre":  "Casque de jeu Juniper Row, gamme Côtière",
-        "categorie":  "video_games",
-        "raison":  "Produit isolé, couleurs franches (CLIP 1.00-1.00, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "gaming-headset-6de641_0",
-        "promotion_pct":  30,
-        "promo_percent":  30
-    },
-    {
-        "id":  "PRD_e43a05144cf63c59ad91",
-        "titre":  "Clavier mécanique Yarrowby, gamme Nordique",
-        "categorie":  "electronics",
-        "raison":  "Photo catalogue nette, bon cadrage (CLIP 0.97-0.98, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "mechanical-keyboard-62a24b_0"
-    },
-    {
-        "id":  "PRD_9d68088ad307046173ff",
-        "titre":  "Chaussures de course Tamarind Co, gamme Compacte",
-        "categorie":  "shoes",
-        "raison":  "Chaussure isolée, bon contraste (CLIP 0.90-0.93, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "running-shoes-fa380f_3"
-    },
-    {
-        "id":  "PRD_07ca0d29784bdb8a50bb",
-        "titre":  "Prise connectée Nettlebed, gamme Deluxe",
-        "categorie":  "electronics",
-        "raison":  "Photo catalogue nette, bon cadrage (CLIP 0.93-0.98, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "smart-plug-78d6eb_0"
-    },
-    {
-        "id":  "PRD_576a43e6607967d61688",
-        "titre":  "Tapis de yoga Ivory Fern, gamme Urbaine",
-        "categorie":  "sports_outdoors",
-        "raison":  "Produit net, couleurs vives (CLIP 0.87-0.94, source ABO) ; titre français cohérent avec la photo",
-        "image_key":  "yoga-mat-ab9a48_0"
-    }
+[
+  {
+    "id": "PRD_064f206dd2f6b041fbc2",
+    "titre": "Set de housses de siège Fallowby, gamme Connectée",
+    "categorie": "automotive",
+    "raison": "Visuel net sur fond blanc, produit entier (CLIP 0.99-1.00, source ABO) ; titre français cohérent avec la photo"
+  },
+  {
+    "id": "PRD_ba5ecfe7d8d13123b540",
+    "titre": "Casquette de baseball Harrowgate, gamme Premium",
+    "categorie": "clothing",
+    "raison": "Visuel net, produit isolé (CLIP 1.00-1.00, source ABO) ; titre français cohérent avec la photo"
+  },
+  {
+    "id": "PRD_3b01fa2f32ff5c67a93f",
+    "titre": "Enceinte Bluetooth Marlow Bay, gamme Connectée",
+    "categorie": "electronics",
+    "raison": "Photo catalogue nette, bon cadrage (CLIP 0.98-0.99, source ABO) ; titre français cohérent avec la photo",
+    "promotion_pct": 25,
+    "promo_percent": 25
+  },
+  {
+    "id": "PRD_23c67f2d5aac6a85a382",
+    "titre": "Souris sans fil Yarrowby, gamme Premium",
+    "categorie": "electronics",
+    "raison": "Photo catalogue nette, bon cadrage (CLIP 1.00-1.00, source ABO) ; titre français cohérent avec la photo"
+  },
+  {
+    "id": "PRD_3321ef1a2457555684ca",
+    "titre": "Batterie externe 20 000 mAh Ostrava Lane, gamme Pro",
+    "categorie": "electronics",
+    "raison": "Photo catalogue nette, bon cadrage (CLIP 0.95-0.96, source ABO) ; titre français cohérent avec la photo"
+  },
+  {
+    "id": "PRD_470608816c634ff3c18b",
+    "titre": "Bibliothèque Mosswick, gamme Compacte",
+    "categorie": "furniture",
+    "raison": "Meuble entier, fond blanc, cadrage propre (CLIP 0.99-1.00, source ABO) ; titre français cohérent avec la photo"
+  },
+  {
+    "id": "PRD_642824645dc18c45c225",
+    "titre": "Chaise de bureau Northgrain, gamme Studio",
+    "categorie": "furniture",
+    "raison": "Meuble entier, fond blanc, cadrage propre (CLIP 1.00-1.00, source ABO) ; titre français cohérent avec la photo",
+    "promotion_pct": 20,
+    "promo_percent": 20
+  },
+  {
+    "id": "PRD_77d0b37e59f20fe05a86",
+    "titre": "Meuble à chaussures Zephyra, gamme Alpine",
+    "categorie": "furniture",
+    "raison": "Meuble entier, fond blanc, cadrage propre (CLIP 0.98-0.99, source ABO) ; titre français cohérent avec la photo"
+  },
+  {
+    "id": "PRD_52f035346d909ddbee96",
+    "titre": "Lot de 6 rouleaux d'essuie-tout Marlow Bay, gamme Studio",
+    "categorie": "health_household",
+    "raison": "Emballage lisible, fond blanc (CLIP 0.95-0.99, source ABO) ; titre français cohérent avec la photo"
+  },
+  {
+    "id": "PRD_b9d7908d8cff7591fbc0",
+    "titre": "Lessive Northgrain, gamme Éco",
+    "categorie": "health_household",
+    "raison": "Emballage lisible, fond blanc (CLIP 0.98-1.00, source ABO) ; titre français cohérent avec la photo"
+  },
+  {
+    "id": "PRD_e714b55487d63ad7a0e0",
+    "titre": "Arbre à chat griffoir Isleworth Lab, gamme Max",
+    "categorie": "pet_supplies",
+    "raison": "Produit entier et identifiable (CLIP 0.98-0.98, source ABO) ; titre français cohérent avec la photo",
+    "promotion_pct": 35,
+    "promo_percent": 35
+  },
+  {
+    "id": "PRD_74019fabb3c714956665",
+    "titre": "Litière agglomérante pour chat Kestrel Works, gamme Mini",
+    "categorie": "pet_supplies",
+    "raison": "Produit entier et identifiable (CLIP 0.98-1.00, source ABO) ; titre français cohérent avec la photo"
+  },
+  {
+    "id": "PRD_b613a3198c1574e30597",
+    "titre": "Croquettes pour chien 5 kg Cindermoor, gamme Quotidienne",
+    "categorie": "pet_supplies",
+    "raison": "Produit entier et identifiable (CLIP 0.99-1.00, source ABO) ; titre français cohérent avec la photo"
+  },
+  {
+    "id": "PRD_8bb71bfe7215d60b8814",
+    "titre": "Sandales Wrenfield, gamme Essentielle",
+    "categorie": "shoes",
+    "raison": "Chaussure isolée, bon contraste (CLIP 0.99-1.00, source ABO) ; titre français cohérent avec la photo"
+  },
+  {
+    "id": "PRD_8e53a79df9ee7ee77238",
+    "titre": "Baskets en toile Fennick, gamme Mini",
+    "categorie": "shoes",
+    "raison": "Chaussure isolée, bon contraste (CLIP 1.00-1.00, source ABO) ; titre français cohérent avec la photo",
+    "promotion_pct": 15,
+    "promo_percent": 15
+  },
+  {
+    "id": "PRD_1acdf52e4d4be3795863",
+    "titre": "Chaussures de randonnée Isleworth Lab, gamme Connectée",
+    "categorie": "shoes",
+    "raison": "Chaussure isolée, bon contraste (CLIP 0.95-0.98, source ABO) ; titre français cohérent avec la photo"
+  },
+  {
+    "id": "PRD_b774a0ba278f1e604e3a",
+    "titre": "Set d'haltères Norvale, gamme Légère",
+    "categorie": "sports_outdoors",
+    "raison": "Produit net, couleurs vives (CLIP 1.00-1.00, source ABO) ; titre français cohérent avec la photo",
+    "promotion_pct": 40,
+    "promo_percent": 40
+  },
+  {
+    "id": "PRD_901d390d6225c9a30204",
+    "titre": "Set de bandes élastiques Zephyra, gamme Voyage",
+    "categorie": "sports_outdoors",
+    "raison": "Produit net, couleurs vives (CLIP 0.99-1.00, source ABO) ; titre français cohérent avec la photo"
+  },
+  {
+    "id": "PRD_df8e864c83420fb93f91",
+    "titre": "Mètre ruban 5 m Rookwood, gamme Max",
+    "categorie": "tools_home_improvement",
+    "raison": "Produit isolé, très net (CLIP 0.99-1.00, source ABO) ; titre français cohérent avec la photo"
+  },
+  {
+    "id": "PRD_c5815546ec665f2bb6db",
+    "titre": "Casque de jeu Juniper Row, gamme Côtière",
+    "categorie": "video_games",
+    "raison": "Produit isolé, couleurs franches (CLIP 1.00-1.00, source ABO) ; titre français cohérent avec la photo",
+    "promotion_pct": 30,
+    "promo_percent": 30
+  },
+  {
+    "id": "PRD_e43a05144cf63c59ad91",
+    "titre": "Clavier mécanique Yarrowby, gamme Nordique",
+    "categorie": "electronics",
+    "raison": "Photo catalogue nette, bon cadrage (CLIP 0.97-0.98, source ABO) ; titre français cohérent avec la photo"
+  },
+  {
+    "id": "PRD_9d68088ad307046173ff",
+    "titre": "Chaussures de course Tamarind Co, gamme Compacte",
+    "categorie": "shoes",
+    "raison": "Chaussure isolée, bon contraste (CLIP 0.90-0.93, source ABO) ; titre français cohérent avec la photo"
+  },
+  {
+    "id": "PRD_07ca0d29784bdb8a50bb",
+    "titre": "Prise connectée Nettlebed, gamme Deluxe",
+    "categorie": "electronics",
+    "raison": "Photo catalogue nette, bon cadrage (CLIP 0.93-0.98, source ABO) ; titre français cohérent avec la photo"
+  },
+  {
+    "id": "PRD_576a43e6607967d61688",
+    "titre": "Tapis de yoga Ivory Fern, gamme Urbaine",
+    "categorie": "sports_outdoors",
+    "raison": "Produit net, couleurs vives (CLIP 0.87-0.94, source ABO) ; titre français cohérent avec la photo"
+  }
 ]
