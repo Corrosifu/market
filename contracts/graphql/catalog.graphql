@@ -73,7 +73,7 @@ type ProductState {
 }
 
 type Query {
-  products(category: String = null, first: Int! = 20, includeArchived: Boolean! = false): [Product!]!
+  products(category: String = null, first: Int! = 20, includeArchived: Boolean! = false, promoted: Boolean! = false): [Product!]!
   product(id: ID!): Product
 }
 

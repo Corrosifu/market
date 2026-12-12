@@ -333,13 +333,17 @@ async def get_products(
         max_length=MAX_SEARCH_LENGTH,
         description=f"Recherche dans le titre et la description, au plus {MAX_SEARCH_TERMS} termes.",
     )] = None,
+    promoted: Annotated[bool, Query(description=(
+        "Si vrai : seulement les produits actifs dont l'offre a une promotion en cours à cet instant, "
+        "triés par `discount_percent` décroissant puis par identifiant ; incompatible avec `q`."))] = False,
     x_user_role: Annotated[str | None, Header()] = None,
     x_user_id: Annotated[str | None, Header()] = None,
 ) -> ProductPage:
-    products = await list_products(repo, category=category, first=first, max_page_size=MAX_PAGE_SIZE,
-                                   include_archived=include_archived, role=x_user_role, user_id=x_user_id, q=q)
-    views = await product_views(repo, inventory, products, low_stock_threshold=low_stock_threshold)
     now = datetime.now(UTC)
+    products = await list_products(repo, category=category, first=first, max_page_size=MAX_PAGE_SIZE,
+                                   include_archived=include_archived, role=x_user_role, user_id=x_user_id, q=q,
+                                   promoted=promoted, now=now)
+    views = await product_views(repo, inventory, products, low_stock_threshold=low_stock_threshold)
     return ProductPage(items=[ProductOut.of(view, now) for view in views])
 
 

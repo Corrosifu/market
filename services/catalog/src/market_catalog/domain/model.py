@@ -128,6 +128,7 @@ class Product:
     status: ProductStatus = "active"
     deletion_previous_status: ProductStatus | None = None
     images: tuple[ProductImage, ...] = ()
+    showcase: bool = False  # mis en vitrine : listé en premier (ADR 0016) ; absent du document quand faux
 
 
 @dataclass(frozen=True)

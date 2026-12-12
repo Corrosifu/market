@@ -1,4 +1,4 @@
-.PHONY: help test lint up up-demo purge-test-data seed down fetch-data load-demo pipeline demo-orders
+.PHONY: help test lint up up-demo purge-test-data seed down fetch-data load-demo pipeline demo-orders demo-promotions
 
 help:  ## Affiche les commandes
 	@grep -E '^[a-z-]+:.*##' Makefile | sed 's/:.*##/ :/'
@@ -31,6 +31,10 @@ fetch-data:  ## Télécharge le jeu de démonstration et vérifie son empreinte 
 
 load-demo:  ## Charge le jeu de démonstration (catalogue, commandes, stock, livraisons) : PROFILE=ci ou demo (pile démarrée)
 	python3 -m data.demo load --profile "$(PROFILE)"
+
+demo-promotions: DAYS ?= 14
+demo-promotions:  ## Applique les remises de démonstration de data/demo/showcase.json (DAYS jours, idempotent)
+	python3 -m data.demo promotions --days "$(DAYS)"
 
 demo-orders: COUNT ?= 40
 demo-orders: override export ENVIRONMENT := local

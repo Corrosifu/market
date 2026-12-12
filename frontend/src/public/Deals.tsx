@@ -1,15 +1,15 @@
-import { getProducts, type Product } from "../api/catalog";
+import { getPromotedProducts } from "../api/catalog";
 import { useResource } from "../app/resource";
 import { Empty, Loading } from "../components/Feedback";
 import { ProductPhoto } from "../components/ProductPhoto";
 import { Price } from "../components/Price";
 
-const SCAN = 100;
+const PAGE = 24;
 
-/** Pas de route « promotions » : on filtre la liste produits sur price.discount_percent. */
+/** Le serveur filtre (`promoted=true`) et trie par remise décroissante : aucun filtrage côté client. */
 export function Deals() {
-  const { state } = useResource("deals", (signal) => getProducts({ first: SCAN, category: "", q: "" }, { signal }));
-  const deals = "data" in state ? state.data.items.filter((p: Product) => p.price?.discount_percent != null) : [];
+  const { state } = useResource("deals", (signal) => getPromotedProducts(PAGE, { signal }));
+  const deals = "data" in state ? state.data.items : [];
   return <section className="stack" aria-labelledby="deals-title">
     <h1 id="deals-title">Promotions</h1>
     {state.kind === "loading" && <Loading label="Chargement des promotions" />}

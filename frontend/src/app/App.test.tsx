@@ -320,21 +320,27 @@ it("propose les onglets Meilleures ventes, Promotions et Contact dans la navigat
   expect(await screen.findByText("Aucune promotion en cours.")).toBeVisible();
 });
 
-it("affiche seulement les produits remisés, avec l’ancien prix barré", async () => {
-  const product = (id: string, title: string, price: object) => ({
-    id, title, category: "test", seller_id: "s", description: null, attributes: {}, sku: id, status: "active",
-    in_stock: true, availability: "available", price,
-  });
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ items: [
-    product("a", "Lampe remisée", { amount: "8.00", currency: "GBP", list_amount: "10.00", discount_percent: 20, promotion_ends_at: "2026-12-31T23:00:00Z" }),
-    product("b", "Chaise normale", { amount: "30.00", currency: "GBP", list_amount: null, discount_percent: null, promotion_ends_at: null }),
-  ] })));
+it("affiche les promotions renvoyées par le serveur, sans filtrage côté client", async () => {
+  const fetcher = vi.fn(async (_path: string) => Response.json({ items: [{
+    id: "a", title: "Lampe remisée", category: "test", seller_id: "s", description: null, attributes: {}, sku: "a",
+    status: "active", in_stock: true, availability: "available",
+    price: { amount: "8.00", currency: "GBP", list_amount: "10.00", discount_percent: 20, promotion_ends_at: "2026-12-31T23:00:00Z" },
+  }] }));
+  vi.stubGlobal("fetch", fetcher);
   window.location.hash = "/promotions";
   render(<SessionProvider><App /></SessionProvider>);
   expect(await screen.findByRole("link", { name: "Lampe remisée" })).toBeVisible();
-  expect(screen.queryByRole("link", { name: "Chaise normale" })).toBeNull();
+  expect(fetcher.mock.calls[0][0]).toBe("/v1/catalog/products?promoted=true&first=24");
   expect(screen.getByText("−20 %")).toBeVisible();
+  expect(screen.getByText(/jusqu’au/)).toBeVisible();
   expect(screen.getByText(/Prix avant remise/).closest("del")?.textContent).toBe(`Prix avant remise : ${formatAmount("10.00")}`);
+});
+
+it("signale l’indisponibilité des promotions si le serveur refuse la requête", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ detail: "refusé" }, { status: 422 })));
+  window.location.hash = "/promotions";
+  render(<SessionProvider><App /></SessionProvider>);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Promotions indisponibles");
 });
 
 it("affiche les meilleures ventes et signale les données de démonstration", async () => {

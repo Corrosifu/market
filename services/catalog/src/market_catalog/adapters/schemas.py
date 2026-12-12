@@ -114,7 +114,8 @@ def products_validator(schemas: CategorySchemas) -> dict[str, Any]:
     """Validateur de `products` : la catégorie du document choisit le schéma ; catégorie inconnue, document refusé."""
     branches = []
     for name, schema in sorted(schemas.items()):
-        properties = {**schema.get("properties", {}), "images": PRODUCT_IMAGES_SCHEMA}
+        properties = {**schema.get("properties", {}), "images": PRODUCT_IMAGES_SCHEMA,
+                      "showcase": {"bsonType": "bool"}}
         if schema.get("additionalProperties") is False:
             # État interne conservé pour reprendre une suppression après un arrêt.
             properties["deletion_previous_status"] = {"enum": ["active", "inactive"]}

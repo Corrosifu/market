@@ -54,6 +54,11 @@ export function getProducts(filters: { first: number; category: string; q: strin
   return request<{ items: Product[] }>(`/v1/catalog/products?${query}`, { ...options, access: "public" });
 }
 
+/** Produits en remise active, triés par remise décroissante côté serveur (first ≤ 50). */
+export function getPromotedProducts(first: number, options: ReadOptions) {
+  return request<{ items: Product[] }>(`/v1/catalog/products?promoted=true&first=${first}`, { ...options, access: "public" });
+}
+
 export function getProduct(id: string, options: ReadOptions) {
   return request<Product>(`/v1/catalog/products/${encodeURIComponent(id)}`, { ...options, access: "public" });
 }

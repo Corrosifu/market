@@ -7,7 +7,7 @@ import uuid
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, Protocol
 
@@ -45,6 +45,10 @@ class CatalogRepository(Protocol):
 
     async def list_products(
         self, *, category: str | None, first: int, include_archived: bool = False, q: str | None = None,
+    ) -> list[Product]: ...
+
+    async def list_promoted_products(
+        self, *, category: str | None, first: int, now: datetime,
     ) -> list[Product]: ...
 
     async def find_product(self, product_id: str, *, include_archived: bool) -> Product | None: ...
@@ -169,12 +173,18 @@ class ProductPatch:
 async def list_products(
     repo: CatalogRepository, *, category: str | None, first: int, max_page_size: int,
     include_archived: bool = False, role: str | None = None, user_id: str | None = None, q: str | None = None,
+    promoted: bool = False, now: datetime | None = None,
 ) -> list[Product]:
     if include_archived and (not user_id or not has_role(role, CATALOG_WRITERS)):
         raise NotASeller("rôle insuffisant pour cette opération du catalogue")
     size = check_page_size(first, max_page_size)
     category = None if category is None else check_category(category)
     q = (q or "").strip() or None
+    if promoted:
+        # Produits actifs seulement (`include_archived` est sans effet) ; pas de recherche plein texte combinée.
+        if q is not None:
+            raise InvalidRequest("promoted ne se combine pas avec q", path="promoted")
+        return await repo.list_promoted_products(category=category, first=size, now=now or datetime.now(UTC))
     if q is not None and len(re.findall(r"[^\W_]+", q)) > MAX_SEARCH_TERMS:
         raise InvalidRequest(f"q doit contenir au plus {MAX_SEARCH_TERMS} termes")
     return await repo.list_products(category=category, first=size, include_archived=include_archived, q=q)

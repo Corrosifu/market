@@ -277,13 +277,14 @@ class Query:
     @strawberry.field
     async def products(
         self, info: Info[CatalogContext, None], category: str | None = None,
-        first: int = DEFAULT_PAGE_SIZE, include_archived: bool = False,
+        first: int = DEFAULT_PAGE_SIZE, include_archived: bool = False, promoted: bool = False,
     ) -> list[ProductType]:
         context = info.context
         try:
             products = await list_products_use_case(
                 context.repo, category=category, first=first, max_page_size=MAX_PAGE_SIZE,
                 include_archived=include_archived, role=context.role, user_id=context.user_id,
+                promoted=promoted, now=context.now,
             )
         except CatalogError as err:
             raise graphql_error(err) from err

@@ -126,6 +126,10 @@ async def ensure_collections(db: AsyncDatabase[Document], schemas: CategorySchem
     await db[PRODUCTS].create_index("sku", unique=True, sparse=True)
     await db[PRODUCTS].create_index([("title", TEXT), ("description", TEXT)], default_language="none")
     await db[OFFERS].create_index([("product_id", ASCENDING)])
+    # Filtre `promoted` : seules les offres remisées sont indexées (aucune migration, index additif).
+    await db[OFFERS].create_index(
+        [("promotion.ends_at", ASCENDING)], partialFilterExpression={"promotion": {"$exists": True}},
+    )
 
 
 @asynccontextmanager
@@ -164,7 +168,7 @@ def _product(doc: Mapping[str, Any]) -> Product:
                    created_at=doc["created_at"], attributes=doc.get("attributes", {}),
                    description=doc.get("description"), sku=doc.get("sku"), status=doc.get("status", "active"),
                    deletion_previous_status=doc.get("deletion_previous_status"),
-                   images=_product_images(doc.get("images")))
+                   images=_product_images(doc.get("images")), showcase=doc.get("showcase") is True)
 
 
 def _product_doc(product: Product) -> Document:
@@ -177,6 +181,8 @@ def _product_doc(product: Product) -> Document:
         doc["description"] = product.description
     if product.images:
         doc["images"] = [asdict(image) for image in product.images]
+    if product.showcase:
+        doc["showcase"] = True
     return doc
 
 
@@ -233,10 +239,38 @@ class MongoCatalog:
             query["category"] = str(category)
         if q:
             query["$text"] = {"$search": str(q)}
-        cursor = self._db[PRODUCTS].find(query).sort("_id", ASCENDING).limit(int(first))
-        if q:
-            cursor.max_time_ms(MONGO_SEARCH_MAX_TIME_MS)
+        # Ordre de la liste : produits en vitrine, puis produits avec au moins une image, puis `_id`. Sans produit
+        # en vitrine ni image, c'est l'ordre par `_id` d'avant. Le rang est calculé à la lecture : l'ordre suit les
+        # photos ajoutées ou retirées sans écriture supplémentaire (quelques milliers de produits, tri en mémoire).
+        pipeline: list[Document] = [
+            {"$match": query},
+            {"$addFields": {"_rank": {"$cond": [
+                {"$eq": ["$showcase", True]}, 0,
+                {"$cond": [{"$gt": [{"$size": {"$ifNull": ["$images", []]}}, 0]}, 1, 2]},
+            ]}}},
+            {"$sort": {"_rank": ASCENDING, "_id": ASCENDING}},
+            {"$limit": int(first)},
+            {"$project": {"_rank": 0}},
+        ]
+        kwargs: Document = {"maxTimeMS": MONGO_SEARCH_MAX_TIME_MS} if q else {}
+        cursor = await self._db[PRODUCTS].aggregate(pipeline, **kwargs)
         return [_product(doc) async for doc in cursor]
+
+    async def list_promoted_products(self, *, category: str | None, first: int, now: datetime) -> list[Product]:
+        """Produits actifs dont l'offre GBP a une remise en cours à `now`, du plus fort pourcentage au plus faible,
+        puis par identifiant de produit."""
+        product_match: Document = {"p.status": {"$ne": "inactive"}, "p.deletion_previous_status": {"$exists": False}}
+        if category is not None:
+            product_match["p.category"] = str(category)
+        pipeline: list[Document] = [
+            {"$match": {"currency": "GBP", "promotion.starts_at": {"$lte": now}, "promotion.ends_at": {"$gt": now}}},
+            {"$lookup": {"from": PRODUCTS, "localField": "product_id", "foreignField": "_id", "as": "p"}},
+            {"$match": product_match},
+            {"$sort": {"promotion.percent": -1, "product_id": ASCENDING}},
+            {"$limit": int(first)},
+        ]
+        cursor = await self._db[OFFERS].aggregate(pipeline)
+        return [_product(doc["p"][0]) async for doc in cursor]
 
     async def find_product(self, product_id: str, *, include_archived: bool) -> Product | None:
         query: Document = {"_id": str(product_id)}

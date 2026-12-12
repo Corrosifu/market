@@ -12,6 +12,7 @@ from data.demo.fetch import DownloadUnavailable, prepared_dataset
 from data.demo.load import ROOT, load_profile
 from data.demo.orders import DEFAULT_LOW_SHARE, run_orders
 from data.demo.schemas import write_schemas
+from data.demo.showcase import DEFAULT_PROMOTION_DAYS, SHOWCASE_FILE, apply_promotions, read_showcase
 
 DIRECTORY = Path(__file__).resolve().parent
 
@@ -55,7 +56,25 @@ def main() -> int:
     orders.add_argument("--seed", type=int)
     orders.add_argument("--low-share", type=float, default=DEFAULT_LOW_SHARE,
                         help="Part visée de références en stock faible, entre 0 et 1 (défaut 0.3)")
+    promotions = actions.add_parser("promotions", help="Applique les remises de démonstration de showcase.json")
+    promotions.add_argument("--days", type=int, default=DEFAULT_PROMOTION_DAYS,
+                            help=f"Durée des remises à partir de maintenant (défaut {DEFAULT_PROMOTION_DAYS} jours)")
+    promotions.add_argument("--file", type=Path, default=SHOWCASE_FILE)
     args = parser.parse_args()
+    if args.action == "promotions":
+        try:
+            entries = read_showcase(args.file)
+            if not any(entry.promo_percent for entry in entries):
+                print(f"Aucune remise à appliquer ({args.file.name} absent ou sans promo_percent).")
+                return 0
+            result = apply_promotions(entries, days=args.days)
+        except (DatasetError, OSError, subprocess.TimeoutExpired) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(f"Remises appliquées : {result['promoted']} produits, {args.days} jours à partir de maintenant.")
+        if result["missing"]:
+            print(f"Sans offre GBP (ignorés) : {', '.join(result['missing'])}", file=sys.stderr)
+        return 0
     if args.action == "orders":
         if args.count < 1:
             orders.error("--count doit être strictement positif")

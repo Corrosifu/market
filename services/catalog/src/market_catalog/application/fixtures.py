@@ -12,7 +12,7 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
-from market_catalog.domain.model import Offer, Product, Seller
+from market_catalog.domain.model import Offer, Product, ProductImage, Seller
 
 LOCAL_ENVIRONMENT = "local"
 
@@ -75,9 +75,22 @@ _CATALOG: list[tuple[str, str, str, str, dict[str, Any], int]] = [
      {"author": "George Orwell", "isbn": "9780451524935", "pages": 328, "language": "en"}, 990),
 ]
 
+# Couvertures générées du paquet d'images des livres (clé `livre-<slug>_0`, 330 × 440). Ces produits ne passent pas
+# par le chargeur de démo : leur image est déclarée ici. Un objet absent de MinIO donne une vignette cassée côté
+# navigateur, jamais une erreur du catalogue (l'interface a un repli).
+BOOK_IMAGE_SIZE = (330, 440)
+
+
+def _fixture_images(slug: str, category: str) -> tuple[ProductImage, ...]:
+    if category != "books":
+        return ()
+    width, height = BOOK_IMAGE_SIZE
+    return (ProductImage(key=f"livre-{slug}_0", width=width, height=height),)
+
+
 FIXTURE_PRODUCTS = [
     Product(id=_fixture_id("product", slug), title=title, category=category, seller_id=DEMO_SELLER_ID,
-            created_at=FIXTURES_CREATED_AT, attributes=attributes, sku=sku)
+            created_at=FIXTURES_CREATED_AT, attributes=attributes, sku=sku, images=_fixture_images(slug, category))
     for slug, sku, title, category, attributes, _ in _CATALOG
 ]
 FIXTURE_OFFERS = [

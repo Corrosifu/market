@@ -191,6 +191,18 @@
             "description": "Recherche dans le titre et la description, au plus 10 termes."
           },
           {
+            "name": "promoted",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Si vrai : seulement les produits actifs dont l'offre a une promotion en cours à cet instant, triés par `discount_percent` décroissant puis par identifiant ; incompatible avec `q`.",
+              "default": false,
+              "title": "Promoted"
+            },
+            "description": "Si vrai : seulement les produits actifs dont l'offre a une promotion en cours à cet instant, triés par `discount_percent` décroissant puis par identifiant ; incompatible avec `q`."
+          },
+          {
             "name": "x-user-role",
             "in": "header",
             "required": false,

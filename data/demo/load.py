@@ -15,6 +15,7 @@ from data.demo.errors import DatasetError
 from data.demo.image_package import prepare_images
 from data.demo.image_upload import upload_images
 from data.demo.postgres import BinaryRunner, import_postgres, read_postgres, run_binary_command
+from data.demo.showcase import mark_showcase, read_showcase
 
 ROOT = Path(__file__).resolve().parents[2]
 Runner = Callable[..., subprocess.CompletedProcess[str]]
@@ -149,6 +150,9 @@ def load_profile(package: Path, profile: str, manifest: dict[str, Any], *, run: 
             sent, unchanged, skipped = upload_images(images, ROOT / ".env")
             data.attach_images(images.products)
             print(f"Images (objets, crédits compris) : {sent} envoyés, {unchanged} inchangés, {skipped} ignorés.")
+        entries = read_showcase()
+        if entries:
+            print(f"Vitrine : {mark_showcase(data.documents['products'], entries)} produits marqués.")
         print("Reconstruction du catalogue et application des validateurs…", flush=True)
         rebuilt = run(["docker", "compose", "up", "-d", "--build", "--wait", "catalog"])
         if rebuilt.returncode:
