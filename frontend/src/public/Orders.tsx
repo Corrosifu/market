@@ -204,7 +204,7 @@ function Timeline({ shipment, index, total, token, onExpired, detailRevision }: 
 
   return <section className="stack compact">
     <h3>Colis {index} sur {total}</h3>
-    <p className="muted">Vendeur {shipment.seller_id} · expédition {shipment.id}</p>
+    <p className="muted">Expédition n° {shipment.id.slice(0, 8)}</p>
     <div className="row"><span className={`badge ${tone}`}>{shipmentLabels[shipment.status]}</span></div>
     {shipment.hub_id && <p className="muted">Hub {shipment.hub_id}</p>}
     {current !== null && <ol className="timeline" aria-label="Étapes de livraison">

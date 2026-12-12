@@ -47,7 +47,7 @@ it("charge un détail par colis au rendu et réutilise le détail pour l’histo
     .mockImplementation(async (id) => detail(id === shipment.id ? shipment : second));
   renderOrder([shipment, second]);
 
-  expect(await screen.findAllByText("version 1")).toHaveLength(2);
+  expect(await screen.findAllByRole("heading", { name: "Livraison estimée" })).toHaveLength(2);
   const histories = screen.getAllByText("Historique du colis");
   expect(histories[0].closest("details")).not.toHaveAttribute("open");
   expect(histories[1].closest("details")).not.toHaveAttribute("open");
@@ -64,10 +64,10 @@ it("recharge le détail avec Actualiser et affiche la révision malgré un statu
     .mockResolvedValueOnce(detail(shipment, [initial, revised]));
   renderOrder([shipment]);
 
-  expect(await screen.findByText("version 1")).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Livraison estimée" })).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Actualiser" }));
-  expect(await screen.findByText("version 2")).toBeVisible();
-  expect(screen.getByText("hub en tension : date non garantie")).toBeVisible();
+  expect(await screen.findByText(/date de livraison non garantie/)).toBeVisible();
+  expect(screen.getByText(/date de livraison non garantie/)).toBeVisible();
   expect(fetchDetail).toHaveBeenCalledTimes(2);
 });
 
@@ -79,9 +79,9 @@ it("recharge le détail lors de l’actualisation automatique du suivi", async (
       .mockResolvedValueOnce(detail(shipment, [initial, revised]));
     renderOrder([shipment]);
 
-    expect(await screen.findByText("version 1")).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Livraison estimée" })).toBeVisible();
     await act(async () => vi.advanceTimersByTimeAsync(5000));
-    expect(screen.getByText("version 2")).toBeVisible();
+    expect(screen.getByText(/date de livraison non garantie/)).toBeVisible();
     expect(fetchDetail).toHaveBeenCalledTimes(2);
   } finally {
     vi.useRealTimers();

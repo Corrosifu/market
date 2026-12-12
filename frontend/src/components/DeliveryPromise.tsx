@@ -2,7 +2,7 @@ import { formatDate } from "../api/format";
 import type { ShipmentPromise } from "../api/orders";
 
 function thresholds({ promised_from, promised_to }: ShipmentPromise) {
-  return `La moitié des colis comparables arrive avant le ${formatDate(promised_from)} (p50), neuf sur dix avant le ${formatDate(promised_to)} (p90)`;
+  return `Livraison estimée : le plus souvent avant le ${formatDate(promised_from)}, et au plus tard le ${formatDate(promised_to)} dans 9 cas sur 10.`;
 }
 
 export function DeliveryPromise({ promises, basisLabel }: { promises: ShipmentPromise[]; basisLabel: string }) {
@@ -11,15 +11,13 @@ export function DeliveryPromise({ promises, basisLabel }: { promises: ShipmentPr
   const initial = saturated ? promises.find(({ version }) => version === 1) : undefined;
 
   return <section className="stack compact">
-    <h4>Promesse de livraison</h4>
+    <h4>Livraison estimée</h4>
     {current ? <>
-      <div className="row"><span className="badge neutral">version {current.version}</span></div>
-      {saturated ? <p><strong>hub en tension : date non garantie</strong></p> : <p>{thresholds(current)}</p>}
+      {saturated ? <p><strong>Forte affluence sur le site d’expédition : date de livraison non garantie.</strong></p> : <p>{thresholds(current)}</p>}
       {initial && <p className="muted"><s>
-        <span>version {initial.version}</span>{" · "}{thresholds(initial)}
+        <span>Estimation initiale</span>{" : "}{thresholds(initial)}
       </s></p>}
-    </> : <p>pas de promesse (commande importée)</p>}
-    <p className="muted">{basisLabel}</p>
-    <p className="muted">Base de référence constituée de colis synthétiques.</p>
+    </> : <p>Pas d’estimation de livraison pour cette commande.</p>}
+    <p className="muted">Estimation établie sur {basisLabel}.</p>
   </section>;
 }
