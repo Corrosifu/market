@@ -47,6 +47,8 @@ dashboard-api ──► lit les services en REST et le schéma realtime de Postg
 
 L'interface ne parle qu'à la gateway. `dashboard-api` ne lit pas les tables Delta.
 
+`make ha-check` démontre la tolérance à la panne d'une instance des services applicatifs (deux instances derrière la gateway) ; les bases, le broker et le stockage objet restent en instance unique ([décision](docs/adr/0018-haute-disponibilite.md)).
+
 Le détail des choix techniques et des limites assumées se trouve dans `docs/architecture/`. Les décisions d'architecture sont dans `docs/adr/`.
 
 ## Démarrer

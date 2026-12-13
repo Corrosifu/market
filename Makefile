@@ -1,4 +1,4 @@
-.PHONY: help test lint up up-demo purge-test-data seed down fetch-data load-demo pipeline demo-orders demo-promotions
+.PHONY: help test lint up up-demo purge-test-data seed down fetch-data load-demo pipeline demo-orders demo-promotions ha-check
 
 help:  ## Affiche les commandes
 	@grep -E '^[a-z-]+:.*##' Makefile | sed 's/:.*##/ :/'
@@ -35,6 +35,9 @@ load-demo:  ## Charge le jeu de démonstration (catalogue, commandes, stock, liv
 demo-promotions: DAYS ?= 14
 demo-promotions:  ## Applique les remises de démonstration de data/demo/showcase.json (DAYS jours, idempotent)
 	python3 -m data.demo promotions --days "$(DAYS)"
+
+ha-check:  ## Démontre la tolérance à la panne d'une instance du catalogue (pile core démarrée)
+	python3 scripts/ops/ha_check.py
 
 demo-orders: COUNT ?= 40
 demo-orders: override export ENVIRONMENT := local

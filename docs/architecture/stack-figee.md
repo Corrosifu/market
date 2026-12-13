@@ -28,6 +28,12 @@ Le catalogue accepte les lectures publiques. NGINX vérifie les jetons sur les r
 
 Les photos du catalogue sont chargées dans le compartiment MinIO `product-images` en profil `data`. Les documents MongoDB conservent leurs clés et dimensions. REST et GraphQL renvoient des chemins relatifs `/images/<clé>.webp`, servis par la gateway sur la route `/images/`, en lecture seule vers ce seul compartiment. La politique de lecture anonyme s'applique aux seuls objets de ce compartiment. Voir l'[ADR sur les photos des produits](../adr/0007-images-produits-minio.md).
 
+## Haute disponibilité : ce qui est démontré et ce qui ne l'est pas
+- Démontré : deux instances de chacun des six services applicatifs, la gateway répartit les requêtes et le site répond quand une instance est arrêtée (`make ha-check`, [ADR 0018](../adr/0018-haute-disponibilite.md)).
+- Instance unique, assumée : PostgreSQL, MongoDB, Kafka (un broker), MinIO, NGINX, Spark, Hive Metastore, Prometheus, Grafana, et une seule machine.
+- Non démontré : une commande complète pendant l'arrêt d'une instance ; la perte d'un composant d'infrastructure.
+- Cible de production décrite, non réalisée : trois brokers Kafka, réplique PostgreSQL avec bascule, ensemble de réplication MongoDB, MinIO distribué, Kubernetes.
+
 ## Points à valider ou susceptibles de changer
 - Seuil de saturation 85 %, fenêtre 5 minutes, watermark 10 minutes : hypothèses.
 - Limite de lignes de l'offre gratuite de SonarQube Cloud : à revérifier.

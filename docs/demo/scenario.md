@@ -115,6 +115,14 @@ Consigner le temps du lancement à froid et les durées mesurées des scènes da
 
 Si un repli est nécessaire, relancer d’abord le service arrêté avec la commande `start` correspondante.
 
+## Scène complémentaire — Haute disponibilité (3 minutes)
+
+1. Fermer les programmes inutiles : la démonstration double les services et la mémoire du poste est limitée.
+2. Lancer `make ha-check` avec la pile `core` démarrée. La commande affiche, pour chaque service, les deux instances saines, la répartition des requêtes entre elles et les réponses après l'arrêt d'une instance.
+3. Montrer qu'il n'y a aucune erreur après l'arrêt : 40 réponses 200 sur 40 pour `catalog`, `order` et `auth`. Pour `inventory` et `delivery`, annoncer que les 404 attendus prouvent que le service répond.
+4. Phrase de défense : « Market tolère la panne d'une instance de ses services applicatifs. Les bases, le broker Kafka et le stockage objet restent en instance unique sur un seul poste : la cible de production (trois brokers, réplique PostgreSQL avec bascule, ensemble de réplication MongoDB, plusieurs instances sur Kubernetes) est décrite dans l'ADR 0018 mais n'est pas réalisée. »
+5. Ne pas annoncer : une commande complète pendant la panne d'une instance (non testée), ni de haute disponibilité de l'infrastructure.
+
 ## Checklist de lancement à froid
 
 - [ ] Depuis un clone propre, préparer la configuration locale à partir de `.env.example` et les clés RS256. [Instructions de lancement](../../README.md#lancement-à-froid)
