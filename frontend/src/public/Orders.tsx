@@ -136,7 +136,7 @@ function OrderSummary({ order }: { order: Order }) {
       <div className="row"><OrderStatus order={order} /></div>
     </div>
     <dl className="details">
-      {order.lines.map(({ sku, quantity }) => <div key={sku}><dt>{sku}</dt><dd>Quantité {quantity}</dd></div>)}
+      {order.lines.map(({ sku, quantity, title }) => <div key={sku}><dt>{title ?? "Article"}</dt><dd>Quantité {quantity}</dd></div>)}
       <div><dt>Total</dt><dd className="amount">{formatAmount(order.total_gbp)}</dd></div>
     </dl>
     {order.status === "CANCELLED" && <a className="text-link" href="#/panier">Retour au panier</a>}

@@ -2,7 +2,7 @@ import { formatDate } from "../api/format";
 import type { ShipmentPromise } from "../api/orders";
 
 function thresholds({ promised_from, promised_to }: ShipmentPromise) {
-  return `Livraison estimée : le plus souvent avant le ${formatDate(promised_from)}, et au plus tard le ${formatDate(promised_to)} dans 9 cas sur 10.`;
+  return `Le plus souvent avant le ${formatDate(promised_from)}, et au plus tard le ${formatDate(promised_to)} dans 9 cas sur 10.`;
 }
 
 export function DeliveryPromise({ promises, basisLabel }: { promises: ShipmentPromise[]; basisLabel: string }) {

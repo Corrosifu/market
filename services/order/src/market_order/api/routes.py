@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from market_common.roles import CUSTOMERS, INTERNAL_READERS, ORDER_CREATORS, SERVICE_ACCOUNTS
 from market_order.application.best_sellers import best_sellers as rank_best_sellers
+from market_order.application.order_titles import with_titles
 from market_order.application.ports import Catalog, Orders
 from market_order.application.saga import OrderService
 from market_order.domain.models import BodyMismatch, CatalogUnavailable, Conflict, InvalidOrder, Line, OwnershipLost
@@ -31,6 +32,7 @@ class OrderLineRequest(OrderLineBase):
 
 class OrderLine(OrderLineBase):
     unit_price_gbp: Annotated[str, Field(pattern=r"^\d+\.\d{2}$")] | None = None
+    title: str | None = None
 
 
 class OrderRequest(BaseModel):
@@ -257,4 +259,5 @@ async def get(
     order = await repository.get(order_id, customer_scope, include_customer_id=x_user_role in SERVICE_ACCOUNTS)
     if order is None:
         raise HTTPException(404, "Commande inconnue")
-    return order
+    catalog = getattr(request.app.state, "catalog", None)
+    return order if catalog is None else await with_titles(order, cast(Catalog, catalog))

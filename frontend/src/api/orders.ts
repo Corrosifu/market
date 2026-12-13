@@ -3,6 +3,7 @@ import { HttpError, request } from "./client";
 export interface OrderLine {
   sku: string;
   quantity: number;
+  title?: string | null;
 }
 
 export interface Order {

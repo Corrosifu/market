@@ -78,7 +78,7 @@ async def test_get_order_of_another_customer_returns_404():
         assert owner.status_code == 200
         assert owner.json() == {
             "id": "ORD_SOURCE", "status": "CONFIRMED",
-            "lines": [{"sku": "sku", "quantity": 2, "unit_price_gbp": None}],
+            "lines": [{"sku": "sku", "quantity": 2, "unit_price_gbp": None, "title": None}],
             "total_gbp": "20.00", "created_at": "2026-01-01T00:00:00Z",
         }
         forbidden = await http.get(path, headers={"X-User-Id": "customer-source", "X-User-Role": Role.CATALOG_MANAGER})
@@ -269,8 +269,8 @@ async def test_order_reads_expose_stored_unit_price_and_null_legacy_price():
 
     assert detail.status_code == page.status_code == 200
     expected = [
-        {"sku": "sku", "quantity": 2, "unit_price_gbp": None},
-        {"sku": "priced", "quantity": 1, "unit_price_gbp": "7.50"},
+        {"sku": "sku", "quantity": 2, "unit_price_gbp": None, "title": None},
+        {"sku": "priced", "quantity": 1, "unit_price_gbp": "7.50", "title": None},
     ]
     assert detail.json()["lines"] == page.json()["items"][0]["lines"] == expected
 
