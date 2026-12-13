@@ -37,6 +37,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await restore_accounts(settings, users, passwords)
         app.state.users = users
         app.state.tokens = tokens
+        app.state.passwords = passwords
         app.state.login = LoginService(users, passwords, tokens, FailureLimiter(
             settings.auth_max_failures, settings.auth_failure_window_seconds,
             max_keys=settings.auth_failure_max_entries,

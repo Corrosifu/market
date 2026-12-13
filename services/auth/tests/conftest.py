@@ -50,6 +50,19 @@ def users():
         async def upsert(self, records):
             self.records.update({user.email: user for user in records})
 
+        async def create(self, user):
+            if user.email in self.records:
+                return False
+            self.records[user.email] = user
+            return True
+
+        async def set_role(self, email, role):
+            user = self.records.get(email)
+            if user is None:
+                return False
+            self.records[email] = User(Principal(user.principal.id, role), user.email, user.password_hash)
+            return True
+
     return MemoryUsers()
 
 

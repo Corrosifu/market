@@ -3,7 +3,7 @@ from uuid import UUID
 
 from market_auth.config import Settings
 from market_auth.domain.identity import ACCOUNT_ROLES, Principal, Role, User, UserSummary
-from sqlalchemy import CheckConstraint, String, Text, column, select, text
+from sqlalchemy import CheckConstraint, String, Text, column, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -59,6 +59,18 @@ class PostgresUsers:
         )
         async with self.sessions.begin() as session:
             await session.execute(query)
+
+    async def create(self, user: User) -> bool:
+        query = insert(UserRecord).values(
+            id=user.principal.id, email=user.email, password_hash=user.password_hash, role=user.principal.role.value,
+        ).on_conflict_do_nothing(index_elements=[UserRecord.email]).returning(UserRecord.id)
+        async with self.sessions.begin() as session:
+            return await session.scalar(query) is not None
+
+    async def set_role(self, email: str, role: Role) -> bool:
+        query = update(UserRecord).where(UserRecord.email == email).values(role=role.value).returning(UserRecord.id)
+        async with self.sessions.begin() as session:
+            return await session.scalar(query) is not None
 
     async def ready(self) -> bool:
         async with self.engine.connect() as connection:

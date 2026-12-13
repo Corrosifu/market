@@ -3,7 +3,7 @@ import asyncio
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from market_auth.domain.identity import InvalidCredentials, Principal, User, UserSummary, normalize_email
+from market_auth.domain.identity import InvalidCredentials, Principal, Role, User, UserSummary, normalize_email
 from market_auth.domain.throttle import FailureLimiter
 from market_common.roles import SERVICE_ACCOUNTS, has_role
 
@@ -14,6 +14,10 @@ class Users(Protocol):
     async def list_users(self) -> list[UserSummary]: ...
 
     async def upsert(self, users: list[User]) -> None: ...
+
+    async def create(self, user: User) -> bool: ...
+
+    async def set_role(self, email: str, role: Role) -> bool: ...
 
 
 class Passwords(Protocol):

@@ -53,6 +53,16 @@ secrets, l'environnement local, les caches et les métadonnées Git.
 Le port 8000 est interne au réseau compose. `/healthz` et `/readyz` sont
 fournis par `market_common`, avec une sonde PostgreSQL pour la préparation.
 
+## Administration des utilisateurs
+
+Réservée au rôle `admin` (401 sans jeton valide, 403 pour tout autre rôle). Un utilisateur porte un seul rôle ([ADR 0005](../../docs/adr/0005-modele-de-roles.md)).
+
+| Route | Effet |
+|---|---|
+| `GET /v1/auth/users` | Liste les utilisateurs (identifiant, e-mail, rôle) |
+| `POST /v1/auth/users` | Crée un utilisateur : e-mail, mot de passe de 12 caractères au moins (haché Argon2), rôle parmi les rôles de comptes. 201 ; 409 si l'adresse existe ; 422 pour un rôle technique |
+| `POST /v1/auth/roles` | Attribue un rôle à un utilisateur existant. 404 si inconnu ; 409 si l'administrateur vise son propre compte |
+
 ## Limitation des connexions
 
 Les e-mails sont normalisés en minuscules et leurs espaces sont retirés.

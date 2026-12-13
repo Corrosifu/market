@@ -28,3 +28,7 @@ Option A. gRPC n'est pas ajouté.
 - Les contrats restent décrits par OpenAPI et par le schéma GraphQL ; la compatibilité est vérifiée par la CI.
 - Évolution possible, non réalisée : si des mesures de charge (k6) montrent que les appels internes limitent le débit, passer ces seuls appels en gRPC, derrière un drapeau de configuration, en gardant REST pour les API publiques et GraphQL pour l'interface.
 - Ne pas présenter gRPC comme une fonctionnalité de Market.
+
+## Alternatives écartées
+
+« Pourquoi ne pas passer les appels internes en gRPC ? » Parce que le gain attendu porte sur la performance, qu'aucune mesure ne montre que HTTP limite aujourd'hui, et que le changement toucherait quatre services, la CI et la gateway après le gel du code (option B). gRPC pour les API publiques est écarté, faute de compatibilité navigateur sans passerelle (option C).

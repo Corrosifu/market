@@ -35,3 +35,7 @@ Option A, avec les options B et C décrites comme la cible de production, sans l
 ## Réversibilité
 
 La commande est opt-in : la pile par défaut ne change pas. Supprimer `scripts/ops/ha_check.py` et la cible `ha-check` du `Makefile` suffit à revenir à l'état précédent ; la seconde instance s'arrête avec `docker compose up -d --scale <service>=1 <service>`.
+
+## Alternatives écartées
+
+« Pourquoi ne pas répliquer aussi les bases et le bus ? » Parce que cela demande environ 2 Go de mémoire de plus, une procédure de bascule à écrire et à tester, et qu'un seul poste physique ne donne qu'une redondance fictive (options B et C). Le choix retenu démontre ce qui est démontrable sur le poste (la panne d'une instance applicative) et nomme le reste comme cible de production.
