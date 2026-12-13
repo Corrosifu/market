@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import uuid
 from collections.abc import AsyncIterator, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager
@@ -43,7 +44,7 @@ from market_catalog.settings import (
     MONGO_SERVER_SELECTION_TIMEOUT_MS,
     SCHEMAS_DIR,
 )
-from pymongo import ASCENDING, TEXT, AsyncMongoClient, ReturnDocument
+from pymongo import ASCENDING, DESCENDING, TEXT, AsyncMongoClient, ReturnDocument
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import DuplicateKeyError, OperationFailure, WriteError
 from pymongo.monitoring import CommandListener
@@ -252,6 +253,24 @@ class MongoCatalog:
             {"$limit": int(first)},
             {"$project": {"_rank": 0}},
         ]
+        if q:
+            # Recherche texte : titre contenant l'expression, puis pertinence, puis le rang ci-dessus.
+            pipeline[1:] = [
+                {"$addFields": {
+                    "_score": {"$meta": "textScore"},
+                    "_exact": {
+                        "$cond": [
+                            {"$regexMatch": {"input": "$title", "regex": re.escape(str(q)), "options": "i"}},
+                            0,
+                            1,
+                        ]
+                    },
+                    **pipeline[1]["$addFields"],
+                }},
+                {"$sort": {"_exact": ASCENDING, "_score": DESCENDING, "_rank": ASCENDING, "_id": ASCENDING}},
+                {"$limit": int(first)},
+                {"$project": {"_rank": 0, "_score": 0, "_exact": 0}},
+            ]
         kwargs: Document = {"maxTimeMS": MONGO_SEARCH_MAX_TIME_MS} if q else {}
         cursor = await self._db[PRODUCTS].aggregate(pipeline, **kwargs)
         return [_product(doc) async for doc in cursor]

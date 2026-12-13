@@ -88,6 +88,17 @@ def test_text_search_matches_title_and_description_with_category_and_visibility_
     assert [product["id"] for product in response.json()["items"]] == ["p-01", "p-03"]
 
 
+def test_text_search_lists_titles_containing_the_query_first(api: TestClient, db: Database[dict[str, Any]]) -> None:
+    db.products.update_one({"_id": "p-01"}, {"$set": {"title": "Accessoire", "description": "Compatible Saturne"}})
+    db.products.update_one({"_id": "p-03"}, {"$set": {"title": "Guide de Saturne"}})
+
+    response = api.get("/v1/catalog/products", params={"q": "saturne", "category": "books"})
+
+    assert response.status_code == 200, response.text
+    ids = [product["id"] for product in response.json()["items"]]
+    assert ids.index("p-03") < ids.index("p-01")
+
+
 def test_text_search_bounds_request_and_database_work(app_factory: Callable[..., TestClient]) -> None:
     finds: list[dict[str, Any]] = []
 
