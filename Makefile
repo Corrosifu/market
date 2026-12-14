@@ -1,4 +1,4 @@
-.PHONY: help test lint up up-demo purge-test-data seed down fetch-data load-demo pipeline demo-orders demo-promotions ha-check
+.PHONY: help test lint up up-demo purge-test-data seed down fetch-data load-demo pipeline demo-orders demo-traffic demo-promotions ha-check
 
 help:  ## Affiche les commandes
 	@grep -E '^[a-z-]+:.*##' Makefile | sed 's/:.*##/ :/'
@@ -69,6 +69,15 @@ pipeline:  ## Exécute les étapes du lakehouse dans l'ordre de STAGES (Hive ne 
 	    docker compose --profile data run --rm -T batch python -m market_batch "$$stage"; \
 	  fi; \
 	done
+
+demo-traffic: ORDERS ?= 6
+demo-traffic: READS ?= 4
+demo-traffic: FAILURES ?= 0.2
+demo-traffic: EVENTS_EVERY ?= 30
+demo-traffic: BURST_AFTER ?= 0
+demo-traffic: override export ENVIRONMENT := local
+demo-traffic:  ## Trafic continu pour la démo jusqu'à Ctrl+C (ORDERS par minute, 0 les coupe ; READS par seconde ; BURST_AFTER s)
+	$(DEMO_PYTHON) -m data.demo traffic --orders-per-minute "$(ORDERS)" --reads-per-second "$(READS)" --failure-share "$(FAILURES)" --events-every "$(EVENTS_EVERY)" --burst-after "$(BURST_AFTER)"
 
 down:  ## Arrête la pile
 	docker compose --profile core --profile data --profile stream --profile obs down

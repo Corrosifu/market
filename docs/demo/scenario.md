@@ -1,6 +1,6 @@
 # Soutenance Market (site phileas)
 
-Prévoir 20 minutes à l'oral, dont 4 minutes de marge (20 % du créneau de chaque scène). Effectuer le [lancement à froid](#checklist-de-lancement-à-froid) avant le créneau. Exécuter les commandes des scènes depuis la racine du dépôt, dans PowerShell et sur le projet Compose préparé pour la soutenance. Garder les sessions client et interne dans deux profils de navigateur distincts.
+Versions courtes : [démonstration en 5 minutes](soutenance-5min.md) et [démonstration par compétence du titre RNCP](rncp.md). Prévoir 20 minutes à l'oral pour ce scénario complet, dont 4 minutes de marge (20 % du créneau de chaque scène). Effectuer le [lancement à froid](#checklist-de-lancement-à-froid) avant le créneau. Exécuter les commandes des scènes depuis la racine du dépôt, dans PowerShell et sur le projet Compose préparé pour la soutenance. Garder les sessions client et interne dans deux profils de navigateur distincts.
 
 | Créneau | Démonstration | Marge incluse |
 |---|---|---:|

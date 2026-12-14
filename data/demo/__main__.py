@@ -13,6 +13,7 @@ from data.demo.load import ROOT, load_profile
 from data.demo.orders import DEFAULT_LOW_SHARE, run_orders
 from data.demo.schemas import write_schemas
 from data.demo.showcase import DEFAULT_PROMOTION_DAYS, SHOWCASE_FILE, apply_promotions, read_showcase
+from data.demo.traffic import TrafficSettings, run_traffic
 
 DIRECTORY = Path(__file__).resolve().parent
 
@@ -56,6 +57,17 @@ def main() -> int:
     orders.add_argument("--seed", type=int)
     orders.add_argument("--low-share", type=float, default=DEFAULT_LOW_SHARE,
                         help="Part visée de références en stock faible, entre 0 et 1 (défaut 0.3)")
+    traffic = actions.add_parser("traffic", help="Trafic continu pour la démonstration, jusqu'à Ctrl+C")
+    traffic.add_argument("--reads-per-second", type=float, default=4)
+    traffic.add_argument("--orders-per-minute", type=float, default=6, help="0 coupe les commandes")
+    traffic.add_argument("--failure-share", type=float, default=0.2, help="Part des commandes au paiement refusé")
+    traffic.add_argument("--events-every", type=float, default=30, help="Secondes entre deux lots Kafka (0 : aucun)")
+    traffic.add_argument("--events", type=int, default=40, help="Événements par lot Kafka")
+    traffic.add_argument("--burst-after", type=float, default=0,
+                         help="Une rafale de saturation sur --hub après ce délai en secondes (0 : aucune)")
+    traffic.add_argument("--hub", default="HUB-LOC-1")
+    traffic.add_argument("--minutes", type=float, default=0, help="Durée, 0 jusqu'à Ctrl+C")
+    traffic.add_argument("--seed", type=int)
     promotions = actions.add_parser("promotions", help="Applique les remises de démonstration de showcase.json")
     promotions.add_argument("--days", type=int, default=DEFAULT_PROMOTION_DAYS,
                             help=f"Durée des remises à partir de maintenant (défaut {DEFAULT_PROMOTION_DAYS} jours)")
@@ -75,6 +87,17 @@ def main() -> int:
         if result["missing"]:
             print(f"Sans offre GBP (ignorés) : {', '.join(result['missing'])}", file=sys.stderr)
         return 0
+    if args.action == "traffic":
+        rates = (args.reads_per_second, args.orders_per_minute, args.events_every, args.burst_after, args.minutes)
+        if not all(math.isfinite(rate) and rate >= 0 for rate in rates) or args.events < 0:
+            traffic.error("les rythmes, délais et durées doivent être des nombres positifs ou nuls")
+        if not 0 <= args.failure_share <= 1:
+            traffic.error("--failure-share doit être compris entre 0 et 1")
+        return run_traffic(TrafficSettings(
+            reads_per_second=args.reads_per_second, orders_per_minute=args.orders_per_minute,
+            failure_share=args.failure_share, events_every_seconds=args.events_every,
+            events_per_batch=args.events, burst_after_seconds=args.burst_after, burst_hub=args.hub,
+            minutes=args.minutes, seed=args.seed))
     if args.action == "orders":
         if args.count < 1:
             orders.error("--count doit être strictement positif")
