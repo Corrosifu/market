@@ -126,6 +126,12 @@ def _number(raw: str) -> float | None:
     return value if math.isfinite(value) else None
 
 
+def _peak(value: float | None, sampled: float | None) -> float | None:
+    """Le pic échantillonné (un point par pas) peut manquer la dernière minute : il ne descend pas sous la valeur."""
+    known = [number for number in (value, sampled) if number is not None]
+    return max(known) if known else None
+
+
 class Prometheus:
     def __init__(self, url: str, transport: RequestHttp) -> None:
         address = urlsplit(url)
@@ -224,7 +230,7 @@ class PerformanceMetrics:
             else:
                 status = "ok" if value <= objective else "exceeded"
             return MetricKpi(key=spec.key, label=spec.label, group=spec.group, unit=spec.unit, value=value,
-                             peak=peak, objective=objective, status=status)
+                             peak=_peak(value, peak), objective=objective, status=status)
 
         return list(await asyncio.gather(*(one(spec) for spec in KPIS)))
 

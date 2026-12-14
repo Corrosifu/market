@@ -44,6 +44,8 @@ class FakePrometheus:
             performance.ORDER_P95_MS: "1500", performance.READS_P95_MS: "80",
             performance.SPARK_AGE: None, performance.GATEWAY_RPS: "2.5", "vector(1)": "1",
         }
+        if peak and base == performance.READS_P95_MS:
+            return [self._vector("25")]  # pic échantillonné plus bas que la dernière minute
         value = values.get(base, "0.5")
         if value is None:
             return []
@@ -91,6 +93,7 @@ def test_metrics_compare_each_indicator_to_its_configured_objective() -> None:
         "value": 1500, "peak": 3000, "objective": 1000, "status": "exceeded",
     }
     assert (kpis["reads_p95"]["status"], kpis["reads_p95"]["objective"]) == ("ok", 1000)
+    assert (kpis["reads_p95"]["value"], kpis["reads_p95"]["peak"]) == (80, 80)  # le pic ne descend pas sous la valeur
     assert (kpis["error_percent"]["objective"], kpis["error_percent"]["status"]) == (5, "ok")
     assert (kpis["gateway_rps"]["value"], kpis["gateway_rps"]["status"]) == (2.5, "tracked")
     assert (kpis["spark_age"]["value"], kpis["spark_age"]["status"]) == (None, "no_data")
