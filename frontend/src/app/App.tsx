@@ -31,7 +31,7 @@ function Contact() {
           <div>
             <strong>{c.name}</strong>
             <p className="muted">{c.role}</p>
-            <p>{c.email}</p>
+            <p><a className="text-link" href={`mailto:${c.email}`}>{c.email}</a></p>
           </div>
         </li>)}
       </ul>
@@ -41,8 +41,8 @@ function Contact() {
 }
 
 const CONTACT_MOCKUPS = [
-  { initials: "PN", name: "Prénom Nom", role: "Développement et données", email: "prenom.nom@exemple.test" },
-  { initials: "PN", name: "Prénom Nom", role: "Plateforme et observabilité", email: "prenom.nom@exemple.test" },
+  { initials: "PN", name: "Prénom Nom", role: "Développement et données", email: "contact@phileas.com" },
+  { initials: "PN", name: "Prénom Nom", role: "Plateforme et observabilité", email: "plateforme@phileas.com" },
 ];
 
 export function App() {
