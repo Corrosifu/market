@@ -254,3 +254,34 @@
 .internal-hub-bars li { display: grid; gap: var(--space-1); }
 
 .internal-trends figure, .internal-hub-bars li { min-inline-size: 0; }
+
+/* Indicateurs de performance (Prometheus) : cartes, courbes et trafic par service. */
+.performance-header { justify-content: space-between; align-items: flex-start; }
+.performance-header label { gap: var(--space-2); }
+.performance-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--space-8) * 2.5)), 1fr)); gap: var(--space-2); }
+.performance-kpi { display: grid; gap: var(--space-1); align-content: start; padding: var(--space-3); min-inline-size: 0; }
+.performance-kpi .badge { justify-self: start; }
+.performance-kpi-label { color: var(--color-text-secondary); font-size: var(--text-caption); }
+.performance-kpi-value { font-size: var(--text-title); font-weight: var(--weight-bold); line-height: var(--leading-tight); }
+.performance-kpi[data-status="exceeded"] { border-color: var(--color-critical); }
+.performance-kpi .muted { font-size: var(--text-caption); }
+.performance-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--space-8) * 4)), 1fr)); gap: var(--space-3); }
+.performance-chart { margin: 0; display: grid; gap: var(--space-1); padding: var(--space-3); min-inline-size: 0; }
+.performance-chart svg { inline-size: 100%; block-size: calc(var(--space-8) * 1.5); overflow: visible; }
+.performance-chart :is(polyline, line) { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.performance-axis { font-size: var(--text-micro); }
+.performance-axis.row { justify-content: space-between; }
+.performance-legend { gap: var(--space-3); font-size: var(--text-caption); color: var(--color-text-secondary); }
+.performance-legend li { display: inline-flex; align-items: center; gap: var(--space-1); }
+.performance-swatch { display: inline-block; inline-size: var(--space-4); border-block-start: 2px solid currentColor; }
+polyline.performance-series-0, line.performance-series-0 { stroke: var(--color-accent-link); }
+polyline.performance-series-1 { stroke: var(--color-text); stroke-dasharray: 5 3; }
+polyline.performance-series-2 { stroke: var(--color-text-tertiary); stroke-dasharray: 1 3; }
+circle.performance-series-0 { fill: var(--color-accent-link); }
+circle.performance-series-1 { fill: var(--color-text); }
+circle.performance-series-2 { fill: var(--color-text-tertiary); }
+line.performance-objective { stroke: var(--color-critical); stroke-width: 1; stroke-dasharray: 6 4; }
+.performance-swatch.performance-series-0 { color: var(--color-accent-link); }
+.performance-swatch.performance-series-1 { color: var(--color-text); border-block-start-style: dashed; }
+.performance-swatch.performance-series-2 { color: var(--color-text-tertiary); border-block-start-style: dotted; }
+.performance-swatch.performance-objective { color: var(--color-critical); border-block-start-style: dashed; border-block-start-width: 1px; }

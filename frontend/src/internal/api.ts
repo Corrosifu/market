@@ -129,6 +129,45 @@ export interface Services {
   stream: StreamProgress;
 }
 
+export type MetricWindow = "15m" | "30m" | "1h" | "3h";
+export type MetricUnit = "per_second" | "ms" | "seconds" | "percent" | "messages";
+
+export interface MetricKpi {
+  key: string;
+  label: string;
+  group: "throughput" | "latency" | "transfer";
+  unit: MetricUnit;
+  value: number | null;
+  peak: number | null;
+  objective: number | null;
+  status: "ok" | "exceeded" | "tracked" | "no_data";
+}
+
+export interface MetricChart {
+  key: string;
+  title: string;
+  unit: MetricUnit;
+  objective: number | null;
+  series: { key: string; label: string; points: [number, number][] }[];
+}
+
+export interface ServiceMetrics {
+  service: string;
+  instances_up: number | null;
+  requests_per_second: number | null;
+  p95_ms: number | null;
+  error_percent: number | null;
+}
+
+export interface Metrics {
+  available: boolean;
+  window: MetricWindow;
+  step_seconds: number;
+  kpis: MetricKpi[];
+  charts: MetricChart[];
+  services: ServiceMetrics[];
+}
+
 export interface Access {
   roles: string[];
   rows: { action: string; allowed: Record<string, boolean> }[];
@@ -159,6 +198,8 @@ export const dashboard = {
   delays: (options: ReadOptions) => request<Delays>("/v1/dashboard/shipments/delays", options),
   stock: (options: ReadOptions) => request<Page<StockItem>>("/v1/dashboard/stock", options),
   services: (options: ReadOptions) => request<Services>("/v1/dashboard/services", options),
+  metrics: (options: ReadOptions, window: MetricWindow) =>
+    request<Metrics>(`/v1/dashboard/metrics?window=${window}`, options),
   access: (options: ReadOptions) => request<Access>("/v1/dashboard/access", options),
   users: (options: ReadOptions) => request<{ items: User[] }>("/v1/auth/users", options),
 };

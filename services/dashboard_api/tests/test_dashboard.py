@@ -561,7 +561,7 @@ def test_openapi_export_matches_application() -> None:
     routes = {
         "/v1/dashboard/overview", "/v1/dashboard/orders", "/v1/dashboard/hubs",
         "/v1/dashboard/shipments/delays", "/v1/dashboard/stock", "/v1/dashboard/services",
-        "/v1/dashboard/access", "/v1/dashboard/stream",
+        "/v1/dashboard/access", "/v1/dashboard/stream", "/v1/dashboard/metrics",
     }
     assert exported["paths"].keys() - {"/healthz", "/readyz"} == routes
     stream_responses = exported["paths"]["/v1/dashboard/stream"]["get"]["responses"]

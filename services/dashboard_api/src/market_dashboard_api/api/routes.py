@@ -11,6 +11,8 @@ from market_dashboard_api.models import (
     DashboardError,
     Delays,
     Hubs,
+    Metrics,
+    MetricWindow,
     OrderItem,
     Overview,
     Page,
@@ -93,6 +95,15 @@ async def stock(dashboard: DashboardDep) -> Page[StockItem]:
 @router.get("/services", dependencies=[internal])
 async def services(dashboard: DashboardDep) -> Services:
     return await dashboard.services()
+
+
+@router.get("/metrics", dependencies=[internal], responses=invalid_query)
+async def metrics(
+    dashboard: DashboardDep,
+    window: Annotated[MetricWindow, Query(description="Fenêtre des courbes et des pics")] = "30m",
+) -> Metrics:
+    """Indicateurs de performance lus dans Prometheus ; `available` est faux sans le profil d'observabilité."""
+    return await dashboard.metrics(window)
 
 
 @router.get("/access", dependencies=[Depends(_require(ADMINS))])

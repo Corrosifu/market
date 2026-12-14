@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { emptyOverview, openInternal, openTestStream } from "./test-session";
+import { emptyOverview, openInternal, openTestStream, unavailableMetrics } from "./test-session";
 
 afterEach(() => vi.useRealTimers());
 
@@ -10,6 +10,7 @@ async function openObservability(services: () => Response) {
     if (path === "/v1/dashboard/stream") return stream.response;
     if (path === "/v1/dashboard/overview") return Response.json(emptyOverview);
     if (path === "/v1/dashboard/services") return services();
+    if (path.startsWith("/v1/dashboard/metrics")) return Response.json(unavailableMetrics);
     throw new Error(`Requête inattendue : ${path}`);
   });
   fireEvent.click(screen.getByRole("tab", { name: "Observabilité" }));

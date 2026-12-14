@@ -1,7 +1,7 @@
 # Service `dashboard_api`
 
 Le service agrège les lectures REST internes de commandes, de livraison, d'inventaire et de catalogue.
-L'onglet Observabilité sonde le `/readyz` de ces services et d'Auth. Il lit la dernière mesure Spark dans
+L'onglet Observabilité lit aussi ses indicateurs de performance dans Prometheus (`GET /v1/dashboard/metrics`, voir `docs/architecture/observabilite.md`). Il sonde le `/readyz` de ces services et d'Auth. Il lit la dernière mesure Spark dans
 `realtime.stream_progress`. Le contrat est exporté par `uv run --frozen --no-env-file python -m market_dashboard_api.openapi`.
 
 ## Configuration et démarrage

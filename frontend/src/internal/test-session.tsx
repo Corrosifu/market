@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 import { Announcements } from "../app/announcements";
 import { SessionProvider, useSession } from "../app/session";
-import type { Overview, StreamEvent } from "./api";
+import type { Metrics, Overview, StreamEvent } from "./api";
 import Internal from "./index";
 
 export const emptyOverview: Overview = {
@@ -12,11 +12,16 @@ export const emptyOverview: Overview = {
   sales_window_hours: 6,
 };
 
+export const unavailableMetrics: Metrics = {
+  available: false, window: "30m", step_seconds: 30, kpis: [], charts: [], services: [],
+};
+
 function defaultResponse(path: string) {
   if (path === "/v1/dashboard/stream") {
     return new Response(new ReadableStream(), { headers: { "Content-Type": "text/event-stream" } });
   }
   if (path === "/v1/dashboard/overview") return Response.json(emptyOverview);
+  if (path.startsWith("/v1/dashboard/metrics")) return Response.json(unavailableMetrics);
   throw new Error(`Requête inattendue : ${path}`);
 }
 

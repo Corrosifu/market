@@ -8,6 +8,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from market_common.roles import RIGHTS
 from market_dashboard_api.adapters.http import HttpSource, RequestHttp
 from market_dashboard_api.adapters.realtime import HubWindow, Realtime, seconds_since
+from market_dashboard_api.application.metrics import PerformanceMetrics
 from market_dashboard_api.application.polling import PollingRead, Sample
 from market_dashboard_api.application.sources import (
     HubCapacity,
@@ -28,6 +29,8 @@ from market_dashboard_api.models import (
     HubLive,
     Hubs,
     Items,
+    Metrics,
+    MetricWindow,
     OrderItem,
     OrderItemLine,
     Overview,
@@ -85,6 +88,7 @@ class Dashboard:
         inventory = HttpSource("inventory", settings.inventory_url, transport)
         self._catalog = HttpSource("catalog", settings.catalog_url, transport)
         auth = HttpSource("auth", settings.auth_url, transport)
+        self.performance = PerformanceMetrics(settings, transport)
         self._services = [auth, self._catalog, self._order, inventory, self._delivery]
         self._services_lock = asyncio.Lock()
         self._services_sample: Sample[Services] | None = None
@@ -192,6 +196,9 @@ class Dashboard:
             return StreamProgress()
         return StreamProgress(kafka_lag=sample.kafka_lag, input_rows_per_second=sample.input_rows_per_second,
                               age_seconds=seconds_since(now, sample.recorded_at))
+
+    async def metrics(self, window: MetricWindow) -> Metrics:
+        return await self.performance.read(window, self._clock)
 
     async def services(self) -> Services:
         async with self._services_lock:

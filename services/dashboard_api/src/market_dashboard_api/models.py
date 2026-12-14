@@ -159,3 +159,49 @@ class StreamEvent(BaseModel):
     delays: list[ShipmentDelay]
     stream: StreamProgress
     alerts: list[Alert]
+
+
+type MetricWindow = Literal["15m", "30m", "1h", "3h"]
+type MetricUnit = Literal["per_second", "ms", "seconds", "percent", "messages"]
+
+
+class MetricKpi(BaseModel):
+    key: str
+    label: str
+    group: Literal["throughput", "latency", "transfer"]
+    unit: MetricUnit
+    value: float | None = Field(description="Dernière minute")
+    peak: float | None = Field(description="Maximum sur la fenêtre")
+    objective: float | None = Field(description="Valeur maximale visée, absente pour un indicateur suivi sans seuil")
+    status: Literal["ok", "exceeded", "tracked", "no_data"]
+
+
+class MetricSeries(BaseModel):
+    key: str
+    label: str
+    points: list[tuple[float, float]] = Field(description="Couples (horodatage Unix en secondes, valeur)")
+
+
+class MetricChart(BaseModel):
+    key: str
+    title: str
+    unit: MetricUnit
+    objective: float | None
+    series: list[MetricSeries]
+
+
+class ServiceMetrics(BaseModel):
+    service: str
+    instances_up: int | None
+    requests_per_second: float | None
+    p95_ms: float | None
+    error_percent: float | None
+
+
+class Metrics(BaseModel):
+    available: bool = Field(description="Faux si Prometheus n'a pas répondu (profil d'observabilité arrêté)")
+    window: MetricWindow
+    step_seconds: int
+    kpis: list[MetricKpi]
+    charts: list[MetricChart]
+    services: list[ServiceMetrics]

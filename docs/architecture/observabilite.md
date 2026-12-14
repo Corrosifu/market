@@ -32,6 +32,16 @@ Les flèches des métriques indiquent le sens des données. Prometheus interroge
 - **Kafka et streaming** affiche le débit Kafka, le retard des consommateurs Kafka et, pour Spark, sa disponibilité, ses débits, la durée et l’âge du dernier lot non vide et les lignes mal formées. Le retard Spark par partition est calculé avec `kafka_topic_partition_current_offset - on(topic,partition) last_over_time(market_spark_processed_offset[1h])`. Il reste visible après l’arrêt du pilote si Prometheus a déjà collecté un offset pour la partition et que l’échantillon date de moins d’une heure.
 - **Saga et passerelle** affiche les commandes par état, les compensations par motif, la disponibilité de NGINX et son débit de requêtes.
 
+## Indicateurs de performance dans l’interface
+
+L’onglet **Observabilité** de l’espace interne affiche les mêmes mesures sans quitter l’application. `GET /v1/dashboard/metrics?window=30m` (fenêtres 15 min, 30 min, 1 h ou 3 h) exécute dans `dashboard-api` des requêtes PromQL fixées dans le code : l’interface ne peut pas envoyer de requête libre à Prometheus. La réponse donne :
+
+- dix indicateurs regroupés en débit, latence et santé du transfert, chacun avec sa valeur sur la dernière minute, son pic sur la fenêtre et, s’il en a un, son objectif ;
+- quatre courbes : débit (passerelle, commandes, Kafka), latence p95 (commande, lectures), retard des consommateurs Kafka et débit de Spark ;
+- le trafic de la dernière minute par service : cible joignable, requêtes par seconde, p95 et part d’erreurs 5xx.
+
+Les objectifs sont des **hypothèses** de démonstration lues dans la configuration : p95 de 1 s (`OBSERVABILITY_LATENCY_OBJECTIVE_MS`, le seuil de l’alerte de latence), 1 % de réponses 5xx (`OBSERVABILITY_ERROR_OBJECTIVE_PERCENT`) et 1 000 messages de retard (`OBSERVABILITY_KAFKA_LAG_OBJECTIVE`, le seuil de l’alerte Spark). Les autres indicateurs sont suivis sans seuil. Sans le profil `obs`, la réponse indique `available: false` après une seule sonde. Prometheus lit chaque service par son nom Docker : quand un service a deux instances, il en lit une à chaque collecte.
+
 Les règles d’alerte et leurs seuils sont décrits dans la [décision d’observabilité](../adr/0008-observabilite.md).
 
 ## Ajouter une métrique

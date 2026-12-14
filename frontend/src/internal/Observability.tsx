@@ -4,6 +4,7 @@ import { useResource } from "../app/resource";
 import { Empty } from "../components/Feedback";
 import { dashboard, type ServiceHealth } from "./api";
 import { DASHBOARD_LINKS } from "./observability-links";
+import { PerformancePanel } from "./Performance";
 import { HubSaturation, SagaNotice, ServiceSummary, SparkTrend } from "./ObservabilityPanels";
 import { ResourceFeedback } from "./ResourceFeedback";
 import { useStaleAge, type SparkMeasurement, type StreamSample } from "./stream";
@@ -83,6 +84,7 @@ export function ObservabilityTab({ token, liveSample, staleAfterSeconds }: {
   const data = "data" in services.state ? services.state.data : undefined;
   const linksTitle = useId();
   return <>
+    <PerformancePanel token={token} />
     <section className="stack compact" aria-labelledby={linksTitle}>
       <h3 id={linksTitle}>Tableaux de bord et traces</h3>
       <p className="muted">S’ouvrent dans un nouvel onglet. Grafana et Jaeger demandent le profil Docker d’observabilité.</p>

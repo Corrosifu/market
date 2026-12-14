@@ -37,6 +37,13 @@ class Settings(ServiceSettings):
     dashboard_sse_interval_seconds: float = Field(default=1, gt=0)
     dashboard_sse_max_seconds: float = Field(default=600, gt=0)
     dashboard_stale_after_seconds: float = Field(default=15, gt=0)
+    dashboard_metrics_cache_seconds: float = Field(default=5, gt=0)
+
+    # Indicateurs de performance lus dans Prometheus (profil `obs`). Objectifs : hypothèses de démonstration.
+    prometheus_url: str = "http://prometheus:9090"
+    observability_latency_objective_ms: float = Field(default=1000, gt=0)
+    observability_error_objective_percent: float = Field(default=1, ge=0, le=100)
+    observability_kafka_lag_objective: int = Field(default=1000, ge=0)
 
     @property
     def hub_live_stale_after_seconds(self) -> int:

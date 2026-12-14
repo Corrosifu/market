@@ -633,6 +633,103 @@
         }
       }
     },
+    "/v1/dashboard/metrics": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Metrics",
+        "description": "Indicateurs de performance lus dans Prometheus ; `available` est faux sans le profil d'observabilité.",
+        "operationId": "metrics_v1_dashboard_metrics_get",
+        "parameters": [
+          {
+            "name": "window",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/MetricWindow",
+              "description": "Fenêtre des courbes et des pics",
+              "default": "30m"
+            },
+            "description": "Fenêtre des courbes et des pics"
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Metrics"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Identité requise",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rôle insuffisant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paramètres invalides",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/dashboard/access": {
       "get": {
         "tags": [
@@ -1127,6 +1224,233 @@
         ],
         "title": "Hubs"
       },
+      "MetricChart": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/MetricUnit"
+          },
+          "objective": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objective"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/MetricSeries"
+            },
+            "type": "array",
+            "title": "Series"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "unit",
+          "objective",
+          "series"
+        ],
+        "title": "MetricChart"
+      },
+      "MetricKpi": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "throughput",
+              "latency",
+              "transfer"
+            ],
+            "title": "Group"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/MetricUnit"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "Dernière minute"
+          },
+          "peak": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak",
+            "description": "Maximum sur la fenêtre"
+          },
+          "objective": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objective",
+            "description": "Valeur maximale visée, absente pour un indicateur suivi sans seuil"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "exceeded",
+              "tracked",
+              "no_data"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "group",
+          "unit",
+          "value",
+          "peak",
+          "objective",
+          "status"
+        ],
+        "title": "MetricKpi"
+      },
+      "MetricSeries": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "points": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Points",
+            "description": "Couples (horodatage Unix en secondes, valeur)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "points"
+        ],
+        "title": "MetricSeries"
+      },
+      "MetricUnit": {
+        "type": "string",
+        "enum": [
+          "per_second",
+          "ms",
+          "seconds",
+          "percent",
+          "messages"
+        ]
+      },
+      "MetricWindow": {
+        "type": "string",
+        "enum": [
+          "15m",
+          "30m",
+          "1h",
+          "3h"
+        ]
+      },
+      "Metrics": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "description": "Faux si Prometheus n'a pas répondu (profil d'observabilité arrêté)"
+          },
+          "window": {
+            "$ref": "#/components/schemas/MetricWindow"
+          },
+          "step_seconds": {
+            "type": "integer",
+            "title": "Step Seconds"
+          },
+          "kpis": {
+            "items": {
+              "$ref": "#/components/schemas/MetricKpi"
+            },
+            "type": "array",
+            "title": "Kpis"
+          },
+          "charts": {
+            "items": {
+              "$ref": "#/components/schemas/MetricChart"
+            },
+            "type": "array",
+            "title": "Charts"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceMetrics"
+            },
+            "type": "array",
+            "title": "Services"
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "window",
+          "step_seconds",
+          "kpis",
+          "charts",
+          "services"
+        ],
+        "title": "Metrics"
+      },
       "OrderItem": {
         "properties": {
           "id": {
@@ -1393,6 +1717,67 @@
           "latency_ms"
         ],
         "title": "ServiceHealth"
+      },
+      "ServiceMetrics": {
+        "properties": {
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "instances_up": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instances Up"
+          },
+          "requests_per_second": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requests Per Second"
+          },
+          "p95_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Ms"
+          },
+          "error_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Percent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "service",
+          "instances_up",
+          "requests_per_second",
+          "p95_ms",
+          "error_percent"
+        ],
+        "title": "ServiceMetrics"
       },
       "Services": {
         "properties": {
