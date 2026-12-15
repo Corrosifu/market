@@ -23,7 +23,7 @@ class Settings(ServiceSettings):
     postgres_db: str = "market"
     dashboard_db_password: SecretStr = SecretStr("")
 
-    hub_saturation_threshold: float = Field(default=0.85, gt=0, le=1)
+    hub_saturation_threshold: float = Field(default=0.90, gt=0, le=1)
     hub_window_minutes: int = Field(default=5, gt=0)
     hub_watermark_minutes: int = Field(default=10, ge=0)
     shipment_delay_minutes: int = Field(default=120, ge=1)

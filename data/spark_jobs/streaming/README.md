@@ -11,7 +11,7 @@ Le job Spark lit `shipments.events` depuis Kafka. Il ajoute les entrées et sous
 | `KAFKA_BOOTSTRAP_SERVERS` | `kafka:9092` | Adresse Kafka |
 | `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB` | `postgres`, `5432`, `market` | Connexion PostgreSQL |
 | `REALTIME_DB_PASSWORD` | Obligatoire | Mot de passe du rôle `realtime_svc` |
-| `HUB_SATURATION_THRESHOLD` | `0.85` | Seuil de saturation, hypothèse |
+| `HUB_SATURATION_THRESHOLD` | `0.90` | Seuil de saturation, hypothèse |
 | `HUB_WINDOW_MINUTES` | `5` | Durée de la fenêtre fixe, hypothèse |
 | `HUB_WATERMARK_MINUTES` | `10` | Retard toléré sur l'heure de l'événement, hypothèse |
 | `HUB_MAX_FUTURE_MINUTES` | `60` | Avance maximale de l'horodatage sur l'heure du lot, hypothèse |

@@ -35,6 +35,8 @@ Les index de la livraison sont mesurés dans [explain-delivery.md](../database/e
 
 ## Streaming : de la rafale à l'alerte
 
+> Depuis le 2026-12-15, le seuil par défaut est de 90 % (hypothèse) : la rafale de démonstration passe à `--occupancy 0.95` (285 événements pour 300 places). La mesure ci-dessous date de l'ancien réglage (270 événements, seuil de 85 %) et n'a pas été refaite avec le nouveau.
+
 Mesure du 2026-12-15, hub `HUB-LOC-1` de 300 places, rafale `hub-burst` de 270 événements (occupation de 90 %, seuil de 85 %, **hypothèse**), pile avec le profil `stream`. Mesuré en interrogeant `GET /v1/hubs/HUB-LOC-1` toutes les 3 secondes.
 
 | Étape | Durée |

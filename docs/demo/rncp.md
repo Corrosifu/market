@@ -122,7 +122,7 @@ Passer une commande sur phileas (**Casque sans fil** → panier → **Valider la
 
 ## C2.2 — Système distribué en streaming (8 minutes)
 
-1. **Saturation** : [scène 2](scenario.md#scène-2--saturation-et-réaffectation-dun-colis-5-minutes). La rafale de `hub-burst` passe par Kafka ; Spark calcule l’occupation par fenêtre de 5 minutes avec un watermark de 10 minutes (**hypothèses** configurables) ; au-delà de 85 %, le hub est écarté des nouvelles affectations.
+1. **Saturation** : [scène 2](scenario.md#scène-2--saturation-et-réaffectation-dun-colis-5-minutes). La rafale de `hub-burst` passe par Kafka ; Spark calcule l’occupation par fenêtre de 5 minutes avec un watermark de 10 minutes (**hypothèses** configurables) ; au-delà de 90 %, le hub est écarté des nouvelles affectations.
 2. **Panne et reprise de Spark** : [scène 3](scenario.md#arrêter-puis-relancer-spark-streaming). Spark arrêté, 50 événements distincts publiés avec des copies, Spark relancé : exactement 50 ingérés. Le checkpoint reprend la lecture, l’écriture idempotente par `event_id` dédoublonne. Ne pas dire « exactly-once » sans expliquer ce mécanisme.
 
 **Preuves à citer** : ADR 0002 et 0003, test de reprise de Spark après arrêt.

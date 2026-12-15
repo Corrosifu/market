@@ -34,7 +34,7 @@ Le modèle suppose un Kafka de confiance avec un seul broker sans authentificati
 
 Kafka est lu au moins une fois. On vise l'exactly-once de bout en bout par idempotence. PostgreSQL enregistre les identifiants ingérés, les cumuls et l'alerte dans la même transaction. Un arrêt entre la publication Kafka et son acquittement dans PostgreSQL peut republier l'alerte avec le même identifiant. Le service de livraison dédoublonne cet identifiant. Les numéros de franchissement restent croissants après le seed.
 
-Le seuil de 85 %, la fenêtre fixe de cinq minutes et le watermark de dix minutes sont des hypothèses configurables.
+Le seuil de 90 %, la fenêtre fixe de cinq minutes et le watermark de dix minutes sont des hypothèses configurables.
 
 ## Alternative écartée à citer à l'oral
 

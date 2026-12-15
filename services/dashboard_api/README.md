@@ -21,7 +21,7 @@ nulles et la sonde `/readyz` signale l'indisponibilité de PostgreSQL. `/healthz
 
 | Variable | Défaut |
 |---|---:|
-| `HUB_SATURATION_THRESHOLD` (fraction de la capacité) | 0,85 (hypothèse, soit 85 %) |
+| `HUB_SATURATION_THRESHOLD` (fraction de la capacité) | 0,90 (hypothèse, soit 90 %) |
 | `HUB_WINDOW_MINUTES` | 5 minutes (comme dans Spark) |
 | `HUB_WATERMARK_MINUTES` | 10 minutes (comme dans Spark) |
 | `SHIPMENT_DELAY_MINUTES` | 120 minutes (hypothèse) |

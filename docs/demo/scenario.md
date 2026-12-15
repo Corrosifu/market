@@ -57,10 +57,10 @@ Consigner le temps du lancement à froid et les durées mesurées des scènes da
 
    ```powershell
    $hub = Read-Host 'Hub affiché sur la première expédition'
-   docker compose run --rm simulator --scenario hub-burst --hub $hub --capacity 300 --occupancy 0.9
+   docker compose run --rm simulator --scenario hub-burst --hub $hub --capacity 300 --occupancy 0.95
    ```
 
-3. Dans **Vue d’ensemble**, repérer l’alerte de saturation pour ce hub dans **Alertes**. Cliquer sur **Logistique** et montrer la ligne correspondante dans **Hubs**, colonne **Occupation temps réel**, avec le badge **Saturé**. Le seuil de 85 % est une **hypothèse** configurable. Répéter la lecture ci-dessous jusqu’à voir `SATURATED` avant la commande suivante.
+3. Dans **Vue d’ensemble**, repérer l’alerte de saturation pour ce hub dans **Alertes**. Cliquer sur **Logistique** et montrer la ligne correspondante dans **Hubs**, colonne **Occupation temps réel**, avec le badge **Saturé**. Le seuil de 90 % est une **hypothèse** configurable. Répéter la lecture ci-dessous jusqu’à voir `SATURATED` avant la commande suivante.
 
    ```powershell
    Invoke-RestMethod "$base/v1/hubs/$hub" -Headers $internal | Select-Object hub_id, status, occupied, capacity

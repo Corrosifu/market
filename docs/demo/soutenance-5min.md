@@ -38,10 +38,10 @@ Le [scénario complet](scenario.md) (20 minutes) et la [démonstration du titre 
 **1:20 — Saturation.** Dans le terminal, saturer le hub retenu :
 
 ```powershell
-docker compose run --rm simulator --scenario hub-burst --hub HUB-LOC-1 --capacity 300 --occupancy 0.9
+docker compose run --rm simulator --scenario hub-burst --hub HUB-LOC-1 --capacity 300 --occupancy 0.95
 ```
 
-Dans **Vue d’ensemble**, montrer l’alerte de saturation (mesuré le 15 décembre : 18 s entre le lancement de la commande et le statut `SATURATED`, [détail](../performance/mesures.md#streaming--de-la-rafale-à-lalerte)), puis **Logistique** : le hub passe **Saturé** (seuil de 85 %, **hypothèse** configurable). À dire : Kafka transporte les événements, Spark Structured Streaming calcule l’occupation par fenêtre avec un watermark, et les nouvelles commandes partent vers un autre hub.
+Dans **Vue d’ensemble**, montrer l’alerte de saturation (mesuré le 15 décembre : 18 s entre le lancement de la commande et le statut `SATURATED`, [détail](../performance/mesures.md#streaming--de-la-rafale-à-lalerte)), puis **Logistique** : le hub passe **Saturé** (seuil de 90 %, **hypothèse** configurable). À dire : Kafka transporte les événements, Spark Structured Streaming calcule l’occupation par fenêtre avec un watermark, et les nouvelles commandes partent vers un autre hub.
 
 **2:40 — Panne d’une instance.** Chaque service applicatif tourne en deux instances derrière la gateway. Arrêter une instance du catalogue, puis naviguer sur phileas : le catalogue répond toujours.
 
