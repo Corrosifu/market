@@ -54,8 +54,8 @@ export function Catalog() {
         </g>
       </svg>
       <div className="hero-copy">
-        <h1>Trouvez, commandez, suivez.</h1>
-        <p>Parcourez le catalogue sans compte. Connectez-vous pour commander et suivre vos expéditions.</p>
+        <h1>Le tour du monde, livré chez vous.</h1>
+        <p>Parcourez le catalogue sans compte. Connectez-vous pour commander et suivre chaque étape de vos expéditions, du hub jusqu’à votre porte.</p>
       </div>
     </section>
     <section className="catalog-section" aria-labelledby="catalog-title">

@@ -157,7 +157,7 @@ it("oriente le client et le vendeur selon leurs droits après connexion", async 
   }));
   open("/interne");
   credentials();
-  expect(await screen.findByRole("heading", { name: "Trouvez, commandez, suivez." })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Le tour du monde, livré chez vous." })).toBeVisible();
 
   window.location.hash = "/interne";
   expect(await screen.findByRole("heading", { name: "Accès réservé" })).toBeVisible();
