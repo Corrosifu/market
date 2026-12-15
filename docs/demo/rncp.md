@@ -66,7 +66,7 @@ Passer une commande sur phileas (**Casque sans fil** → panier → **Valider la
 2. Montrer la commande passée en introduction dans `orders.orders`, et sa saga (outbox et clé d’idempotence) : une même requête rejouée avec la même clé ne crée pas une seconde commande.
 3. Ouvrir `docs/database/explain-delivery.md` : plans mesurés avec et sans les index de la livraison, sur 100 000 expéditions.
 
-**Preuves à citer** : dictionnaire de données (`docs/architecture/data-dictionary.md`), ADR 0020 (choix de PostgreSQL et de MongoDB), ADR 0010 (saga et idempotence), affectation d’un hub atomique en SQL (ADR 0002 et 0003).
+**Preuves à citer** : dictionnaire de données (`docs/architecture/data-dictionary.md`), ADR 0020 (pourquoi PostgreSQL), ADR 0010 (saga et idempotence), affectation d’un hub atomique en SQL (ADR 0002 et 0003).
 
 ## C1.2 — Base non relationnelle (6 minutes)
 
@@ -79,7 +79,7 @@ Passer une commande sur phileas (**Casque sans fil** → panier → **Valider la
 2. Dans l’espace interne avec `catalog_manager@market.test`, **Catalogue** → **Nouveau produit** : choisir une catégorie et montrer que le formulaire change d’attributs. Une valeur hors schéma est refusée.
 3. Les photos sont des objets dans MinIO (compartiment `product-images`), servis par la gateway (ADR 0007).
 
-**Preuves à citer** : schémas dans `services/catalog/schemas`, ADR 0007, ADR 0020 (pourquoi MongoDB pour le catalogue), recherche plein texte du catalogue (titre contenant l’expression d’abord).
+**Preuves à citer** : schémas dans `services/catalog/schemas`, ADR 0007, ADR 0021 (pourquoi MongoDB pour le catalogue), recherche plein texte du catalogue (titre contenant l’expression d’abord).
 
 ## C1.3 — Data Lake (8 minutes)
 
