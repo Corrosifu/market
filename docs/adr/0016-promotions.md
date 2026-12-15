@@ -1,6 +1,6 @@
 # 0016. Promotions : remise en pourcentage portée par l'offre
 
-- Statut : proposé
+- Statut : accepté
 - Date : 2026-12-11
 
 ## Contexte

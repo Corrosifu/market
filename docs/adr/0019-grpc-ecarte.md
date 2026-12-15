@@ -1,6 +1,6 @@
 # 0019. gRPC écarté pour les API et les appels entre services
 
-- Statut : proposé
+- Statut : accepté
 - Date : 2026-12-13
 
 ## Contexte

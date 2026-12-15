@@ -16,9 +16,9 @@ BEGIN
         RAISE EXCEPTION 'Tables realtime manquantes. Exécutez docker compose down -v, puis recréez la pile avant de relancer le seed.';
     END IF;
 
-    UPDATE realtime.hub_presence SET present = 0 WHERE hub_id = 'HUB-TEST-10';
-    DELETE FROM realtime.hub_occupancy_window WHERE hub_id = 'HUB-TEST-10';
-    UPDATE realtime.hub_alert_state SET saturated = false WHERE hub_id = 'HUB-TEST-10';
+    UPDATE realtime.hub_presence SET present = 0 WHERE hub_id = 'HUB-TEST-10' OR hub_id LIKE 'HUB-LOC-%';
+    DELETE FROM realtime.hub_occupancy_window WHERE hub_id = 'HUB-TEST-10' OR hub_id LIKE 'HUB-LOC-%';
+    UPDATE realtime.hub_alert_state SET saturated = false WHERE hub_id = 'HUB-TEST-10' OR hub_id LIKE 'HUB-LOC-%';
 END;
 $$;
 SQL

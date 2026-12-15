@@ -27,3 +27,7 @@ k6 renvoie un code de sortie non nul si un seuil est franchi. Ces seuils servent
 ## Tests du scénario
 
 `node --test tests/load/smoke.test.cjs` exécute le même conteneur k6 contre un serveur HTTP simulé. Docker et Node.js suffisent. Le test utilise `host.docker.internal` pour joindre le serveur lancé par Node.js.
+
+## Mesure de débit et de latence
+
+`mesure.js` enchaîne trois scénarios (catalogue REST jusqu'à 100 requêtes par seconde, catalogue GraphQL, commandes dont un tiers avec refus de paiement simulé). Même commande que le smoke test, avec `/tests/load/mesure.js`. Les commandes consomment du stock de `SKU-DEMO-1` : relancer `make seed` ensuite. Résultats et limites : [docs/performance/mesures.md](../../docs/performance/mesures.md).

@@ -1,6 +1,6 @@
 # 0017. Meilleures ventes : classement public lu dans les commandes confirmées
 
-- Statut : proposé
+- Statut : accepté
 - Date : 2026-12-11
 
 ## Contexte

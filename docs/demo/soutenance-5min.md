@@ -6,7 +6,7 @@ Le [scénario complet](scenario.md) (20 minutes) et la [démonstration du titre 
 
 ## Avant de partager l’écran (10 minutes avant)
 
-1. Pile complète démarrée (`core`, `data` et `obs`), [lancement à froid](scenario.md#checklist-de-lancement-à-froid) fait. Lancer `make seed` : il rétablit le stock des fixtures et vide l’occupation des hubs locaux.
+1. Pile complète démarrée (`core`, `data`, `stream` et `obs` : sans `stream`, Spark ne tourne pas et le hub ne passe jamais **Saturé**), [lancement à froid](scenario.md#checklist-de-lancement-à-froid) fait. Lancer `make seed` : il rétablit le stock des fixtures et vide l’occupation des hubs locaux (`HUB-LOC-1` à `HUB-LOC-4`), y compris l’état d’alerte de Spark. Sans cela, une seconde rafale sur un hub déjà saturé ne déclenche aucune alerte.
 2. Dans un terminal à part, lancer le générateur et le laisser tourner jusqu’à la fin :
 
    ```powershell
@@ -41,7 +41,7 @@ Le [scénario complet](scenario.md) (20 minutes) et la [démonstration du titre 
 docker compose run --rm simulator --scenario hub-burst --hub HUB-LOC-1 --capacity 300 --occupancy 0.9
 ```
 
-Dans **Vue d’ensemble**, montrer l’alerte de saturation, puis **Logistique** : le hub passe **Saturé** (seuil de 85 %, **hypothèse** configurable). À dire : Kafka transporte les événements, Spark Structured Streaming calcule l’occupation par fenêtre avec un watermark, et les nouvelles commandes partent vers un autre hub.
+Dans **Vue d’ensemble**, montrer l’alerte de saturation (mesuré le 15 décembre : 18 s entre le lancement de la commande et le statut `SATURATED`, [détail](../performance/mesures.md#streaming--de-la-rafale-à-lalerte)), puis **Logistique** : le hub passe **Saturé** (seuil de 85 %, **hypothèse** configurable). À dire : Kafka transporte les événements, Spark Structured Streaming calcule l’occupation par fenêtre avec un watermark, et les nouvelles commandes partent vers un autre hub.
 
 **2:40 — Panne d’une instance.** Chaque service applicatif tourne en deux instances derrière la gateway. Arrêter une instance du catalogue, puis naviguer sur phileas : le catalogue répond toujours.
 

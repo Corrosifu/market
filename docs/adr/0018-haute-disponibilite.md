@@ -1,6 +1,6 @@
 # 0018. Haute disponibilité : redondance applicative démontrée, infrastructure en instance unique
 
-- Statut : proposé
+- Statut : accepté
 - Date : 2026-12-13
 
 ## Contexte

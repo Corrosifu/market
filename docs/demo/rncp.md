@@ -4,6 +4,31 @@ Démonstration longue, organisée par compétence (C1.1 à C2.4 de la fiche d’
 
 Pendant toute la démonstration, `make demo-traffic` tourne dans un terminal à part (voir le [générateur de trafic](soutenance-5min.md#générateur-de-trafic)) : les courbes de supervision bougent en continu.
 
+## Conformité à la fiche d’épreuve (Bloc 1, EC1)
+
+La fiche fixe une soutenance **collective** de 30 minutes, avec une note individualisée : **10 minutes de présentation**, **15 minutes d’échange avec le jury**, 5 minutes de délibération. La démonstration s’appuie sur un support écrit et doit montrer les caractéristiques d’une solution de construction-supervision et de développement d’une architecture de données, puis permettre au jury de vérifier que les candidats comprennent les concepts utilisés.
+
+Ce guide de 55 minutes n’est donc pas à dérouler en entier : il sert de réserve pour les 15 minutes d’échange.
+
+| Moment de la fiche | Ce qu’on fait | Support |
+|---|---|---|
+| Présentation (10 min) | La [démonstration de 5 minutes](soutenance-5min.md), puis 5 minutes sur le support écrit : architecture, six livrables ci-dessous, limites assumées | Démo 5 min, schéma de `stack-figee.md` |
+| Échange (15 min) | Le jury choisit une compétence ; on rejoue la section correspondante de ce guide (1 à 2 sections complètes) | Ce guide, section par section |
+| Note individualisée | Chacun présente et répond sur ses propres compétences : répartir à l’avance (voir `rehearsals.md`) | Tableau de répartition, à compléter par l’équipe |
+
+Les six livrables que le dossier écrit doit concevoir et démontrer, et où ils sont montrés :
+
+| Livrable de la fiche | Section de ce guide | Compétence |
+|---|---|---|
+| Base relationnelle pour les données structurées | C1.1 | C1.1 |
+| Base non relationnelle pour les données semi-structurées et non structurées | C1.2 (attributs par catégorie, photos dans MinIO) | C1.2 |
+| Data Lake intégrant des sources multivariées, avec exigences de sécurité | C1.3 et C2.3 (sources : événements Kafka, paquet de démonstration, photos ; pseudonymisation, clé hors dépôt, rôles) | C1.3 |
+| Système distribué pour le traitement en temps réel | C2.2 | C2.2 |
+| Pipelines optimisés pour transformer et stocker des données multidimensionnelles | C2.3 et C2.4 (agrégats de `consumption` par hub, jour et provenance) | C2.3, C2.4 |
+| Infrastructure scalable et résiliente | C1.4 | C1.4 |
+
+La compétence C2.1 (API) est démontrée dans sa section ; elle n’a pas de livrable propre dans la fiche.
+
 ## Préparation
 
 1. Pile complète démarrée (`core`, `data`, `stream` et `obs`), [lancement à froid](scenario.md#checklist-de-lancement-à-froid) fait, puis `make seed`.
@@ -41,7 +66,7 @@ Passer une commande sur phileas (**Casque sans fil** → panier → **Valider la
 2. Montrer la commande passée en introduction dans `orders.orders`, et sa saga (outbox et clé d’idempotence) : une même requête rejouée avec la même clé ne crée pas une seconde commande.
 3. Ouvrir `docs/database/explain-delivery.md` : plans mesurés avec et sans les index de la livraison, sur 100 000 expéditions.
 
-**Preuves à citer** : dictionnaire de données (`docs/architecture/data-dictionary.md`), ADR 0010 (saga et idempotence), affectation d’un hub atomique en SQL (ADR 0002 et 0003).
+**Preuves à citer** : dictionnaire de données (`docs/architecture/data-dictionary.md`), ADR 0020 (choix de PostgreSQL et de MongoDB), ADR 0010 (saga et idempotence), affectation d’un hub atomique en SQL (ADR 0002 et 0003).
 
 ## C1.2 — Base non relationnelle (6 minutes)
 
@@ -54,7 +79,7 @@ Passer une commande sur phileas (**Casque sans fil** → panier → **Valider la
 2. Dans l’espace interne avec `catalog_manager@market.test`, **Catalogue** → **Nouveau produit** : choisir une catégorie et montrer que le formulaire change d’attributs. Une valeur hors schéma est refusée.
 3. Les photos sont des objets dans MinIO (compartiment `product-images`), servis par la gateway (ADR 0007).
 
-**Preuves à citer** : schémas dans `services/catalog/schemas`, ADR 0007, recherche plein texte du catalogue (titre contenant l’expression d’abord).
+**Preuves à citer** : schémas dans `services/catalog/schemas`, ADR 0007, ADR 0020 (pourquoi MongoDB pour le catalogue), recherche plein texte du catalogue (titre contenant l’expression d’abord).
 
 ## C1.3 — Data Lake (8 minutes)
 
@@ -106,6 +131,7 @@ Passer une commande sur phileas (**Casque sans fil** → panier → **Valider la
 
 1. Deux sources arrivent dans `raw` : les événements Kafka de la plateforme et le paquet de démonstration (ZIP vérifié par empreinte). Staging les met au même format, curated les fusionne par `MERGE` avec priorité à la plateforme en cas de collision.
 2. Montrer une table curated et la quarantaine associée.
+3. Données multidimensionnelles : la table `consumption.hub_daily_stats` agrège par trois axes (hub, jour, provenance des données), ce qui permet de lire l’activité d’un hub jour par jour et de séparer le réel du jeu de démonstration.
 
 **Preuves à citer** : `docs/architecture/lakehouse.md` (tables et rejeu), ADR 0001 (jeu de démonstration).
 
@@ -115,7 +141,7 @@ Passer une commande sur phileas (**Casque sans fil** → panier → **Valider la
 2. Ingestion incrémentale : le batch reprend Kafka à `max(offset) + 1` par partition, sans relire l’historique ; le `MERGE` n’insère que les nouvelles lignes.
 3. Lectures : index de la livraison mesurés (C1.1), DataLoader pour regrouper les lectures GraphQL (C2.1), bulkhead pour borner la concurrence vers une dépendance.
 
-**Preuves à citer** : `docs/architecture/observabilite.md`, ADR 0008 (observabilité), `docs/database/explain-delivery.md`.
+**Preuves à citer** : [mesures de débit et de latence](../performance/mesures.md) (k6, 15 décembre), `docs/architecture/observabilite.md`, ADR 0008 (observabilité), `docs/database/explain-delivery.md`.
 
 ## Clôture et limites assumées
 

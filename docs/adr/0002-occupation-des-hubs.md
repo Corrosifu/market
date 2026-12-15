@@ -1,6 +1,6 @@
 # 0002. Places tenues dans les hubs
 
-- Statut : proposée ; hypothèse de modèle à valider.
+- Statut : accepté ; l'hypothèse de modèle reste à valider avec l'encadrant.
 - Date : 2026-11-24
 
 ## Contexte

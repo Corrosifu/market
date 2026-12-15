@@ -1,6 +1,6 @@
 # 0015. Fonctionnalités non construites avant le gel du code
 
-- Statut : proposé
+- Statut : accepté
 - Date : 2026-12-11
 
 ## Contexte

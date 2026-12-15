@@ -6,8 +6,8 @@ Ce fichier résume les choix retenus ; les alternatives étudiées et leurs cons
 |---|---|---|
 | Langage | Python 3.12 (backend, données) ; TypeScript pour l'interface seulement | — |
 | API | FastAPI, Strawberry (GraphQL, DataLoader) | — |
-| Transactionnel | PostgreSQL, un schéma et un rôle par service, SQLAlchemy 2 async, Alembic | — |
-| NoSQL | MongoDB, JSON Schema par catégorie | — |
+| Transactionnel | PostgreSQL, un schéma et un rôle par service, SQLAlchemy 2 async, Alembic | [ADR 0020](../adr/0020-postgresql-et-mongodb.md) |
+| NoSQL | MongoDB, JSON Schema par catégorie | [ADR 0020](../adr/0020-postgresql-et-mongodb.md) |
 | Lakehouse | MinIO + Delta Lake + Hive Metastore, quatre zones | SeaweedFS ou Garage |
 | Bus | Kafka KRaft, un broker | — |
 | Streaming | Spark Structured Streaming (`foreachBatch`, upsert idempotent) | — |
