@@ -33,6 +33,22 @@ Lecture :
 
 Les index de la livraison sont mesurés dans [explain-delivery.md](../database/explain-delivery.md), sur 100 000 expéditions : lecture des places tenues par un hub, 9,458 ms avant l'index, 0,155 ms après (2 223 blocs lus avant, 82 après) ; seconde requête, 27,844 ms avant, 0,143 ms après. Mesure du 2026-11-24, à ne pas confondre avec la charge ci-dessus.
 
+## Index du catalogue MongoDB : avant et après
+
+Mesure du 2026-12-16, faite sur une **copie** de la collection `products` (base temporaire supprimée ensuite), avec `explain("executionStats")`, médiane de 7 exécutions. « Avant » : aucun index hors `_id`. « Après » : les index du dépôt, `{category, _id}` et l'index texte `{title, description}` (`default_language="none"`). Deux tailles : le catalogue réel (4 933 produits) et un jeu multiplié par vingt (98 660 documents, copies synthétiques, sans lien avec les données de démonstration).
+
+| Requête | Taille | Avant (examinés, plan, durée) | Après (examinés, plan, durée) |
+|---|---|---|---|
+| Recherche du mot « casque » | 4 933 | 4 933 documents, parcours complet, 3 ms | 46 clés, index texte, < 1 ms |
+| Recherche du mot « casque » | 98 660 | 98 660 documents, parcours complet, 57 ms | 920 clés, index texte, 3 ms |
+| Liste d'une petite catégorie (43 produits), 24 premiers par `_id` | 4 933 | 2 494 documents, balayage de l'index `_id`, 2 ms | 24 documents, index `{category, _id}`, < 1 ms |
+| Liste d'une petite catégorie, 24 premiers par `_id` | 98 660 | 2 364 documents, balayage de l'index `_id`, 2 ms | 24 documents, index `{category, _id}`, < 1 ms |
+
+Limites de cette mesure :
+- L'état « avant » de la recherche utilise une expression régulière insensible à la casse, car `$text` exige l'index texte : les deux requêtes ne sont pas strictement équivalentes (63 résultats contre 46 sur 4 933 produits, la première cherchant une sous-chaîne).
+- Aux tailles réelles, les durées sont de l'ordre de la milliseconde : le gain visible est le **nombre de documents examinés**, qui passe de la taille de la collection à quelques dizaines. Le jeu multiplié par vingt est là pour montrer la tendance, pas pour prédire un volume réel.
+- Une seule exécution de la procédure, sur un poste partagé.
+
 ## Streaming : de la rafale à l'alerte
 
 > Depuis le 2026-12-15, le seuil par défaut est de 90 % (hypothèse) : la rafale de démonstration passe à `--occupancy 0.95` (285 événements pour 300 places). La mesure ci-dessous date de l'ancien réglage (270 événements, seuil de 85 %) et n'a pas été refaite avec le nouveau.

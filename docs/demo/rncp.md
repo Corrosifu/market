@@ -141,7 +141,7 @@ Passer une commande sur phileas (**Casque sans fil** → panier → **Valider la
 2. Ingestion incrémentale : le batch reprend Kafka à `max(offset) + 1` par partition, sans relire l’historique ; le `MERGE` n’insère que les nouvelles lignes.
 3. Lectures : index de la livraison mesurés (C1.1), DataLoader pour regrouper les lectures GraphQL (C2.1), bulkhead pour borner la concurrence vers une dépendance.
 
-**Preuves à citer** : [mesures de débit et de latence](../performance/mesures.md) (k6, 15 décembre), `docs/architecture/observabilite.md`, ADR 0008 (observabilité), `docs/database/explain-delivery.md`.
+**Preuves à citer** : [mesures de débit, de latence et d’index MongoDB avant/après](../performance/mesures.md) (k6, 15 décembre ; index, 16 décembre), `docs/architecture/observabilite.md`, ADR 0008 (observabilité), `docs/database/explain-delivery.md`.
 
 ## Clôture et limites assumées
 
