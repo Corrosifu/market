@@ -44,6 +44,16 @@ Les objectifs sont des **hypothèses** de démonstration lues dans la configurat
 
 Les règles d’alerte et leurs seuils sont décrits dans la [décision d’observabilité](../adr/0008-observabilite.md).
 
+## Journal des refus d'accès
+
+La passerelle écrit sur sa sortie standard une ligne JSON pour chaque réponse 401 ou 403 : date, `status`, utilisateur (`user_id`), rôle, méthode, chemin demandé, adresse de l'appelant et identifiant de requête. Pour un jeton absent ou invalide (401), l'utilisateur et le rôle sont vides, car aucune identité n'a été établie.
+
+```json
+{"time":"2026-12-16T08:59:14+00:00","event":"access_denied","status":403,"user_id":"1ae0a243-…","role":"analyst","method":"POST","path":"/v1/catalog/products","remote_addr":"172.24.0.1","request_id":"4e2b025c…"}
+```
+
+Pour les lire : `docker compose logs gateway | grep access_denied`. Le journal est celui de la passerelle ; les services ne journalisent pas leurs propres refus. La configuration est dans `gateway/nginx/default.conf` (`log_format refus`).
+
 ## Ajouter une métrique
 
 1. Choisir le type selon la mesure. Utiliser un compteur pour un cumul, une jauge pour une valeur qui monte ou descend et un histogramme pour une distribution, par exemple une durée.

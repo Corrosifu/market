@@ -98,6 +98,8 @@ des schémas Delta présents dans staging, curated et consumption, quarantaine
 comprise. Compose monte `docs/architecture/` sur `/out`. Si l’écriture du
 Markdown échoue, le job signale l’erreur et conserve les résultats Delta.
 
+Pour chaque jeu, l'origine, le responsable et la fréquence de mise à jour sont dans le [catalogue de données](catalogue-donnees.md).
+
 `make pipeline` démarre Hive Metastore seulement si `STAGES` inclut `catalog`.
 Hive 3.1.3 stocke ses métadonnées dans le schéma `hive_svc` du PostgreSQL du
 projet. L’étape inscrit les six tables principales présentes dans staging,

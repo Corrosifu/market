@@ -25,6 +25,8 @@ Les règles métier qui ne doivent jamais être violées sont des contraintes de
 
 Un service possède son schéma et aucun autre service n'y accède : les échanges passent par les API et par Kafka.
 
+**Écart assumé sur les clés étrangères.** Entre services, aucune clé étrangère : `product_id` et `order_id` sont des liens que le code vérifie, comme le demande l'énoncé. À l'intérieur d'un service, les clés étrangères existent (`delivery` : hubs, expéditions, articles, événements, promesses ; `inventory` : mouvements et réservations vers le stock ; `orders` : étapes de saga vers les commandes). Une exception : `orders.order_lines` n'a pas de clé étrangère vers `orders.orders`. Cette table est partitionnée par date, sa clé primaire est le couple `(id, ordered_at)`, et une clé étrangère exigerait de répéter `ordered_at` dans chaque ligne. Le choix retenu est de ne pas le faire : une commande et ses lignes sont écrites dans une seule transaction, et un contrôle de la base du 16 décembre 2026 ne montre ni ligne orpheline ni commande sans ligne. Le risque est qu'une écriture hors du service des commandes crée une ligne orpheline sans que la base la refuse. Si cela devenait un besoin, la solution serait d'ajouter `ordered_at` à `order_lines` et une clé étrangère composite.
+
 ## Conséquences
 
 - Le jury voit des contraintes qui protègent les données quel que soit le code appelant.
