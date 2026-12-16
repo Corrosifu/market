@@ -1,5 +1,8 @@
 .PHONY: help test lint up up-demo purge-test-data seed down fetch-data load-demo pipeline demo-orders demo-traffic demo-promotions ha-check
 
+# Force UTF-8 partout : sous Windows, Python lit sinon les fichiers français en cp1252 (échec du test OpenAPI du paiement).
+export PYTHONUTF8 := 1
+
 help:  ## Affiche les commandes
 	@grep -E '^[a-z-]+:.*##' Makefile | sed 's/:.*##/ :/'
 

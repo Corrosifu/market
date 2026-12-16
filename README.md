@@ -68,6 +68,8 @@ make demo-traffic        # trafic continu pour une démonstration, jusqu'à Ctrl
 make down
 ```
 
+Tests : `make test` lance les tests unitaires et d'intégration hors pile. Les tests Spark (jobs par lots et streaming) ont besoin de Linux : sous Windows, ils échouent au démarrage de Spark (`HADOOP_HOME` introuvable). Les lancer sous WSL ou dans un conteneur ; la CI les exécute sous Linux.
+
 Dans `.env`, avant le premier `make up` :
 
 - `PSEUDONYMIZATION_KEY` : au moins 32 caractères, sans le préfixe `change-me` ; sinon `dashboard-api` refuse de démarrer. Génération : `python3 -c 'import secrets; print(secrets.token_hex(32))'`.
