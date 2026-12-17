@@ -22,14 +22,14 @@ Le [scénario complet](scenario.md) (20 minutes) et la [démonstration du titre 
 
 ## Déroulé
 
-| Temps | Ce qu’on montre | Compétences |
-|---|---|---|
-| 0:00–0:20 | Une phrase de contexte | — |
-| 0:20–1:20 | Commande d’un client | C1.1, C2.1 |
-| 1:20–2:40 | Saturation d’un hub en temps réel | C2.2, C2.3 |
-| 2:40–3:40 | Panne d’une instance sans interruption | C1.4 |
-| 3:40–4:40 | Supervision de ce qui vient de se passer | C1.4, C2.4 |
-| 4:40–5:00 | Conclusion | — |
+| Temps | Ce qu’on montre |
+|---|---|
+| 0:00–0:20 | Une phrase de contexte |
+| 0:20–1:20 | Commande d’un client |
+| 1:20–2:40 | Saturation d’un hub en temps réel |
+| 2:40–3:40 | Panne d’une instance sans interruption |
+| 3:40–4:40 | Supervision de ce qui vient de se passer |
+| 4:40–5:00 | Conclusion |
 
 **0:00 — Contexte.** « Market est une marketplace avec livraison : sept microservices, PostgreSQL et MongoDB, Kafka et Spark pour le temps réel, un lakehouse Delta. Un générateur simule des clients pendant toute la démonstration. »
 

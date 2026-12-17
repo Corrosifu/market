@@ -1,6 +1,6 @@
 # Démonstration du titre RNCP — Bloc 1, architecture de données
 
-Démonstration longue, organisée par compétence (C1.1 à C2.4 de la fiche d’épreuve). Chaque section se suffit à elle-même : choisir l’ordre selon les questions du jury, ou dérouler dans l’ordre ci-dessous (environ 55 minutes). Chaque section donne ce qu’on montre, ce qu’on dit, et la preuve (décision d’architecture, test, mesure) à citer si le jury demande « comment le savez-vous ? ».
+Démonstration longue, organisée par compétence de la fiche d’épreuve. Chaque section se suffit à elle-même : choisir l’ordre selon les questions du jury, ou dérouler dans l’ordre ci-dessous (environ 55 minutes). Chaque section donne ce qu’on montre, ce qu’on dit, et la preuve (décision d’architecture, test, mesure) à citer si le jury demande « comment le savez-vous ? ».
 
 Pendant toute la démonstration, `make demo-traffic` tourne dans un terminal à part (voir le [générateur de trafic](soutenance-5min.md#générateur-de-trafic)) : les courbes de supervision bougent en continu.
 
@@ -18,16 +18,16 @@ Ce guide de 55 minutes n’est donc pas à dérouler en entier : il sert de rés
 
 Les six livrables que le dossier écrit doit concevoir et démontrer, et où ils sont montrés :
 
-| Livrable de la fiche | Section de ce guide | Compétence |
-|---|---|---|
-| Base relationnelle pour les données structurées | C1.1 | C1.1 |
-| Base non relationnelle pour les données semi-structurées et non structurées | C1.2 (attributs par catégorie, photos dans MinIO) | C1.2 |
-| Data Lake intégrant des sources multivariées, avec exigences de sécurité | C1.3 et C2.3 (sources : événements Kafka, paquet de démonstration, photos ; pseudonymisation, clé hors dépôt, rôles) | C1.3 |
-| Système distribué pour le traitement en temps réel | C2.2 | C2.2 |
-| Pipelines optimisés pour transformer et stocker des données multidimensionnelles | C2.3 et C2.4 (agrégats de `consumption` par hub, jour et provenance) | C2.3, C2.4 |
-| Infrastructure scalable et résiliente | C1.4 | C1.4 |
+| Livrable de la fiche | Section de ce guide |
+|---|---|
+| Base relationnelle pour les données structurées | Base de données relationnelle |
+| Base non relationnelle pour les données semi-structurées et non structurées | Base non relationnelle (attributs par catégorie, photos dans MinIO) |
+| Data Lake intégrant des sources multivariées, avec exigences de sécurité | Data Lake et transformation (sources : événements Kafka, paquet de démonstration, photos ; pseudonymisation, clé hors dépôt, rôles) |
+| Système distribué pour le traitement en temps réel | Système distribué en streaming |
+| Pipelines optimisés pour transformer et stocker des données multidimensionnelles | Transformation et performance des pipelines (agrégats de `consumption` par hub, jour et provenance) |
+| Infrastructure scalable et résiliente | Infrastructure scalable et résiliente |
 
-La compétence C2.1 (API) est démontrée dans sa section ; elle n’a pas de livrable propre dans la fiche.
+La section sur l’API est démontrée à part ; elle n’a pas de livrable propre dans la fiche.
 
 ## Préparation
 
@@ -38,14 +38,14 @@ La compétence C2.1 (API) est démontrée dans sa section ; elle n’a pas de li
 | Compétence | Durée | Ce que le jury voit |
 |---|---:|---|
 | Introduction | 3 min | Architecture et parcours d’une commande |
-| C1.1 Base relationnelle | 7 min | Schémas par service, contraintes, rôles, plans de requête |
-| C1.2 Base non relationnelle | 6 min | Catalogue MongoDB, schéma par catégorie, GraphQL |
-| C1.3 Data Lake | 8 min | Zones Delta, qualité, quarantaine, pseudonymisation |
-| C1.4 Scalabilité et résilience | 8 min | Deux instances, disjoncteur, alertes |
-| C2.1 API | 7 min | REST et GraphQL, JWT, rôles, administration des comptes |
-| C2.2 Streaming | 8 min | Saturation de hub, arrêt et reprise de Spark |
-| C2.3 Transformation | 4 min | Sources multiples vers staging et curated |
-| C2.4 Performance des pipelines | 4 min | Supervision, index, DataLoader, ingestion incrémentale |
+| Base relationnelle | 7 min | Schémas par service, contraintes, rôles, plans de requête |
+| Base non relationnelle | 6 min | Catalogue MongoDB, schéma par catégorie, GraphQL |
+| Data Lake | 8 min | Zones Delta, qualité, quarantaine, pseudonymisation |
+| Scalabilité et résilience | 8 min | Deux instances, disjoncteur, alertes |
+| API | 7 min | REST et GraphQL, JWT, rôles, administration des comptes |
+| Streaming | 8 min | Saturation de hub, arrêt et reprise de Spark |
+| Transformation | 4 min | Sources multiples vers staging et curated |
+| Performance des pipelines | 4 min | Supervision, index, DataLoader, ingestion incrémentale |
 
 ## Introduction (3 minutes)
 
@@ -53,7 +53,7 @@ Montrer le schéma de `docs/architecture/stack-figee.md`. À dire : sept microse
 
 Passer une commande sur phileas (**Casque sans fil** → panier → **Valider la commande**) et montrer **Confirmée** avec son hub : ce fil sert d’exemple dans les sections suivantes.
 
-## C1.1 — Base de données relationnelle (7 minutes)
+## Base de données relationnelle (7 minutes)
 
 1. Un schéma et un rôle par service, dans une seule instance PostgreSQL :
 
@@ -68,7 +68,7 @@ Passer une commande sur phileas (**Casque sans fil** → panier → **Valider la
 
 **Preuves à citer** : dictionnaire de données (`docs/architecture/data-dictionary.md`), ADR 0020 (pourquoi PostgreSQL), ADR 0010 (saga et idempotence), affectation d’un hub atomique en SQL (ADR 0002 et 0003).
 
-## C1.2 — Base non relationnelle (6 minutes)
+## Base non relationnelle (6 minutes)
 
 1. Le catalogue est dans MongoDB : un produit porte des attributs propres à sa catégorie, contrôlés par un JSON Schema par catégorie.
 
@@ -81,7 +81,7 @@ Passer une commande sur phileas (**Casque sans fil** → panier → **Valider la
 
 **Preuves à citer** : schémas dans `services/catalog/schemas`, ADR 0007, ADR 0021 (pourquoi MongoDB pour le catalogue), recherche plein texte du catalogue (titre contenant l’expression d’abord).
 
-## C1.3 — Data Lake (8 minutes)
+## Data Lake (8 minutes)
 
 1. Lancer les étapes du lakehouse et montrer les zones dans la [console MinIO](http://127.0.0.1:9001) : `raw`, `staging`, `curated`, `consumption`, au format Delta.
 
@@ -95,7 +95,7 @@ Passer une commande sur phileas (**Casque sans fil** → panier → **Valider la
 
 **Preuves à citer** : `docs/architecture/lakehouse.md`, ADR 0004 (lakehouse Delta), tests de la qualité et du batch exécutés par la CI.
 
-## C1.4 — Infrastructure scalable et résiliente (8 minutes)
+## Infrastructure scalable et résiliente (8 minutes)
 
 1. **Deux instances par service** : `make ha-check` montre, pour chaque service, la répartition des requêtes entre les deux instances et l’absence d’erreur après l’arrêt de l’une d’elles. Version courte : `docker stop market-catalog-1`, naviguer sur phileas, puis `docker start market-catalog-1`.
 2. **Disjoncteur** : arrêter le stock, passer quelques commandes, montrer la réponse 503 immédiate et l’état ouvert du disjoncteur dans Grafana (**Services** → **État des disjoncteurs**), puis relancer.
@@ -111,7 +111,7 @@ Passer une commande sur phileas (**Casque sans fil** → panier → **Valider la
 
 **Preuves à citer** : ADR 0009 (timeout, retry, disjoncteur, bulkhead), ADR 0018, `make ha-check`.
 
-## C2.1 — API (7 minutes)
+## API (7 minutes)
 
 1. **REST et OpenAPI** : contrats versionnés dans `contracts/openapi/`, toutes les routes sous `/v1` ; des tests comparent les contrats au code (auth, catalogue, livraison, dashboard).
 2. **GraphQL** : `contracts/graphql/catalog.graphql`, lectures composées avec DataLoader ([déroulé](s6.md#créer-modifier-et-retrouver-un-produit-en-graphql)).
@@ -120,14 +120,14 @@ Passer une commande sur phileas (**Casque sans fil** → panier → **Valider la
 
 **Preuves à citer** : ADR 0011 (JWT et `auth_request`), ADR 0012 (GraphQL et rôles), ADR 0005 (modèle de rôles), ADR 0019 (gRPC écarté).
 
-## C2.2 — Système distribué en streaming (8 minutes)
+## Système distribué en streaming (8 minutes)
 
 1. **Saturation** : [scène 2](scenario.md#scène-2--saturation-et-réaffectation-dun-colis-5-minutes). La rafale de `hub-burst` passe par Kafka ; Spark calcule l’occupation par fenêtre de 5 minutes avec un watermark de 10 minutes (**hypothèses** configurables) ; au-delà de 90 %, le hub est écarté des nouvelles affectations.
 2. **Panne et reprise de Spark** : [scène 3](scenario.md#arrêter-puis-relancer-spark-streaming). Spark arrêté, 50 événements distincts publiés avec des copies, Spark relancé : exactement 50 ingérés. Le checkpoint reprend la lecture, l’écriture idempotente par `event_id` dédoublonne. Ne pas dire « exactly-once » sans expliquer ce mécanisme.
 
 **Preuves à citer** : ADR 0002 et 0003, test de reprise de Spark après arrêt.
 
-## C2.3 — Transformer des données de sources différentes (4 minutes)
+## Transformer des données de sources différentes (4 minutes)
 
 1. Deux sources arrivent dans `raw` : les événements Kafka de la plateforme et le paquet de démonstration (ZIP vérifié par empreinte). Staging les met au même format, curated les fusionne par `MERGE` avec priorité à la plateforme en cas de collision.
 2. Montrer une table curated et la quarantaine associée.
@@ -135,11 +135,11 @@ Passer une commande sur phileas (**Casque sans fil** → panier → **Valider la
 
 **Preuves à citer** : `docs/architecture/lakehouse.md` (tables et rejeu), ADR 0001 (jeu de démonstration).
 
-## C2.4 — Optimiser la performance des pipelines (4 minutes)
+## Optimiser la performance des pipelines (4 minutes)
 
 1. Onglet **Observabilité** de l’espace interne : débit, latence p95 comparée à son objectif, retard des consommateurs Kafka et débit de Spark, alimentés par le générateur depuis le début de la démonstration.
 2. Ingestion incrémentale : le batch reprend Kafka à `max(offset) + 1` par partition, sans relire l’historique ; le `MERGE` n’insère que les nouvelles lignes.
-3. Lectures : index de la livraison mesurés (C1.1), DataLoader pour regrouper les lectures GraphQL (C2.1), bulkhead pour borner la concurrence vers une dépendance.
+3. Lectures : index de la livraison mesurés, DataLoader pour regrouper les lectures GraphQL, bulkhead pour borner la concurrence vers une dépendance.
 
 **Preuves à citer** : [mesures de débit, de latence et d’index MongoDB avant/après](../performance/mesures.md) (k6, 15 décembre ; index, 16 décembre), `docs/architecture/observabilite.md`, ADR 0008 (observabilité), `docs/database/explain-delivery.md`.
 
