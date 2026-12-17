@@ -1,0 +1,35 @@
+
+=== Historique de la table (DESCRIBE HISTORY)
+  version 0 : WRITE à 2026-12-16 20:28:13.004000
+  version 1 : ADD CONSTRAINT à 2026-12-16 20:28:18.241000
+  version 2 : MERGE à 2026-12-16 20:28:25.866000
+  version 3 : MERGE à 2026-12-16 20:28:34.290000
+
+=== Premier chargement (versionAsOf=2) : 2 lignes
+  C-1 ligne 1 : sku=SKU-A quantité=2 prix=10.00
+  C-1 ligne 2 : sku=SKU-B quantité=1 prix=4.50
+
+=== Version courante : 3 lignes
+  C-1 ligne 1 : sku=SKU-A quantité=3 prix=10.00
+  C-1 ligne 2 : sku=SKU-B quantité=1 prix=4.50
+  C-2 ligne 1 : sku=SKU-C quantité=1 prix=99.90
+
+=== Différence : dans la version courante et absentes de la version 2 (nouvelles ou modifiées)
+  C-1 ligne 1 : sku=SKU-A quantité=3 prix=10.00
+  C-2 ligne 1 : sku=SKU-C quantité=1 prix=99.90
+
+=== Différence : dans la version 2 et absentes de la version courante (anciennes valeurs)
+  C-1 ligne 1 : sku=SKU-A quantité=2 prix=10.00
+
+=== Contrainte CHECK quantity > 0 : une quantité nulle est refusée
+  refusée : Py4JJavaError (: org.apache.spark.sql.delta.schema.DeltaInvariantViolationException: [DELTA_VIOLATE_CONSTRAINT_WITH_VALUES] CHECK constraint quantity_positive (quantity > 0) violated by row with values:)
+
+=== Retour en arrière : RESTORE à la version 2, l'état courant redevient celui du premier chargement
+  C-1 ligne 1 : sku=SKU-A quantité=2 prix=10.00
+  C-1 ligne 2 : sku=SKU-B quantité=1 prix=4.50
+  identique à la version 2 : True
+  version 0 : WRITE
+  version 1 : ADD CONSTRAINT
+  version 2 : MERGE
+  version 3 : MERGE
+  version 4 : RESTORE

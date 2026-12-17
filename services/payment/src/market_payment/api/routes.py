@@ -9,6 +9,11 @@ from pydantic import BaseModel, Field
 
 router = APIRouter()
 
+INTERNAL_ROUTE = (
+    "Route interne, appelée par order sur le réseau compose : le gateway la refuse (404) et le service ne lit "
+    "aucune identité, donc aucun schéma de sécurité n'est déclaré."
+)
+
 
 class PaymentRequest(BaseModel):
     order_id: str = Field(min_length=1)
@@ -28,6 +33,7 @@ class DeclinedResponse(BaseModel):
 @router.post(
     "/v1/payments",
     status_code=201,
+    description=INTERNAL_ROUTE,
     response_model=CapturedResponse,
     responses={402: {"description": "Paiement refusé", "model": DeclinedResponse}},
 )

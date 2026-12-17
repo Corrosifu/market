@@ -139,8 +139,10 @@ versionnés. Le montant confirmé est une chaîne à deux décimales, jamais un 
 | `KAFKA_DELIVERY_TIMEOUT_SECONDS` | `5` |
 
 À la création, Order lit les offres GBP du catalogue en lots de 50 SKU et enregistre le
-prix unitaire de chaque ligne. Un SKU absent de la réponse utilise
-`ORDER_STUB_UNIT_PRICE_GBP`. `POST /v1/orders` accepte jusqu'à 50 lignes. Un SKU de plus
+prix unitaire de chaque ligne. Un SKU absent de la réponse du catalogue est refusé
+par un statut 422 (aucune commande, aucun stock réservé, aucun paiement), sauf avec `ENVIRONMENT=local` : le prix
+`ORDER_STUB_UNIT_PRICE_GBP` est alors appliqué avec un avertissement, pour les SKU de démonstration semés dans
+l'inventaire seulement (`SKU-DEMO-1`, `SKU-DEMO-2`, `SKU-LAST-1`). `POST /v1/orders` accepte jusqu'à 50 lignes. Un SKU de plus
 de 64 caractères, avec un espace en bordure, une virgule ou un octet nul est rejeté
 avec un statut 422. Un catalogue indisponible renvoie 503 avant la création de
 la commande. Le rejeu d'une clé déjà enregistrée utilise la réponse persistée. Le total

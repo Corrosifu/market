@@ -1,0 +1,154 @@
+=== Image : postgres (PostgreSQL) 16.8 ; mémoire 419430400 octets
+=== Initialisation : rôles créés par infra/postgres/init
+auth_svc dashboard_svc delivery_svc hive_svc inventory_svc orders_svc payment_svc realtime_svc
+=== Migrations alembic (rôle de chaque service)
+  auth : upgrade head OK
+  order : upgrade head OK
+  inventory : upgrade head OK
+  payment : upgrade head OK
+  delivery : upgrade head OK
+auth|2 delivery|36 inventory|4 orders|31 payment|2 realtime|6
+=== check-isolation.sql (catalogue)
+DO
+  check-isolation.sql : OK
+=== check_access.py (connexions réelles)
+## Matrice rôle x schéma x opération (ok = droit accordé ; REFUSE = permission denied, SQLSTATE 42501)
+rôle           schéma     SELECT  INSERT  UPDATE  DELETE  CREATE  attendu
+auth_svc       auth       ok      ok      ok      ok      ok      attendu : propre schéma, tout accordé
+auth_svc       orders     REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+auth_svc       inventory  REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+auth_svc       payment    REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+auth_svc       delivery   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+auth_svc       realtime   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+auth_svc       hive_svc   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+auth_svc       public     REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+orders_svc     auth       REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+orders_svc     orders     ok      ok      ok      ok      ok      attendu : propre schéma, tout accordé
+orders_svc     inventory  REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+orders_svc     payment    REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+orders_svc     delivery   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+orders_svc     realtime   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+orders_svc     hive_svc   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+orders_svc     public     REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+inventory_svc  auth       REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+inventory_svc  orders     REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+inventory_svc  inventory  ok      ok      ok      ok      ok      attendu : propre schéma, tout accordé
+inventory_svc  payment    REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+inventory_svc  delivery   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+inventory_svc  realtime   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+inventory_svc  hive_svc   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+inventory_svc  public     REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+payment_svc    auth       REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+payment_svc    orders     REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+payment_svc    inventory  REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+payment_svc    payment    ok      ok      ok      ok      ok      attendu : propre schéma, tout accordé
+payment_svc    delivery   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+payment_svc    realtime   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+payment_svc    hive_svc   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+payment_svc    public     REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+delivery_svc   auth       REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+delivery_svc   orders     REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+delivery_svc   inventory  REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+delivery_svc   payment    REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+delivery_svc   delivery   ok      ok      ok      ok      ok      attendu : propre schéma, tout accordé
+delivery_svc   realtime   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+delivery_svc   hive_svc   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+delivery_svc   public     REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+realtime_svc   auth       REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+realtime_svc   orders     REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+realtime_svc   inventory  REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+realtime_svc   payment    REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+realtime_svc   delivery   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : USAGE du schéma accordé (exception) ; refus sur la table, CREATE refusé
+realtime_svc   realtime   ok      ok      ok      ok      ok      attendu : propre schéma, tout accordé
+realtime_svc   hive_svc   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+realtime_svc   public     REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+hive_svc       auth       REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+hive_svc       orders     REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+hive_svc       inventory  REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+hive_svc       payment    REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+hive_svc       delivery   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+hive_svc       realtime   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+hive_svc       hive_svc   ok      ok      ok      ok      ok      attendu : propre schéma, tout accordé
+hive_svc       public     REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+dashboard_svc  auth       REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+dashboard_svc  orders     REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+dashboard_svc  inventory  REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+dashboard_svc  payment    REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+dashboard_svc  delivery   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+dashboard_svc  realtime   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : USAGE du schéma accordé (exception) ; refus sur la table, CREATE refusé
+dashboard_svc  hive_svc   REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+dashboard_svc  public     REFUSE  REFUSE  REFUSE  REFUSE  REFUSE  attendu : refus au niveau du schéma (pas de USAGE)
+
+## Exception 1 : realtime_svc lit delivery.hub_occupancy(hub_id, capacity) (delivery 0003)
+  ok      SELECT hub_id, capacity FROM delivery.hub_occupancy              attendu ok      conforme
+  REFUSE  SELECT occupied FROM delivery.hub_occupancy                      attendu REFUSE  conforme
+  REFUSE  SELECT status FROM delivery.hub_occupancy                        attendu REFUSE  conforme
+  REFUSE  SELECT updated_at FROM delivery.hub_occupancy                    attendu REFUSE  conforme
+  REFUSE  SELECT * FROM delivery.hub_occupancy                             attendu REFUSE  conforme
+  REFUSE  SELECT hub_id ... WHERE occupied > 0 (filtre sur colonne non accordée) attendu REFUSE  conforme
+  REFUSE  UPDATE delivery.hub_occupancy SET capacity = capacity            attendu REFUSE  conforme
+  REFUSE  INSERT INTO delivery.hub_occupancy                               attendu REFUSE  conforme
+  REFUSE  DELETE FROM delivery.hub_occupancy                               attendu REFUSE  conforme
+  REFUSE  CREATE TABLE delivery.ec1_probe                                  attendu REFUSE  conforme
+  35 autres tables/partitions de delivery : SELECT refusé 35, INSERT refusé 35, UPDATE refusé 35
+
+## Exception 2 : dashboard_svc lit realtime.stream_progress et hub_occupancy_window (04-dashboard.sh)
+  ok      SELECT * FROM realtime.stream_progress                           attendu ok      conforme
+  ok      SELECT * FROM realtime.hub_occupancy_window                      attendu ok      conforme
+  REFUSE  SELECT * FROM realtime.alert_outbox                              attendu REFUSE  conforme
+  REFUSE  SELECT * FROM realtime.hub_alert_state                           attendu REFUSE  conforme
+  REFUSE  SELECT * FROM realtime.hub_presence                              attendu REFUSE  conforme
+  REFUSE  SELECT * FROM realtime.ingested_events                           attendu REFUSE  conforme
+  REFUSE  INSERT INTO realtime.stream_progress                             attendu REFUSE  conforme
+  REFUSE  DELETE FROM realtime.stream_progress                             attendu REFUSE  conforme
+  REFUSE  TRUNCATE realtime.stream_progress                                attendu REFUSE  conforme
+  REFUSE  INSERT INTO realtime.hub_occupancy_window                        attendu REFUSE  conforme
+  REFUSE  DELETE FROM realtime.hub_occupancy_window                        attendu REFUSE  conforme
+  REFUSE  TRUNCATE realtime.hub_occupancy_window                           attendu REFUSE  conforme
+  REFUSE  CREATE TABLE realtime.ec1_probe                                  attendu REFUSE  conforme
+  REFUSE  SELECT * FROM delivery.hub_occupancy (autre schéma)              attendu REFUSE  conforme
+
+## Élévation de privilège : un rôle de service ne devient ni un autre rôle ni propriétaire de la base
+  orders_svc SET ROLE inventory_svc  -> REFUSE
+  orders_svc SET ROLE postgres       -> REFUSE
+  orders_svc CREATE SCHEMA ec1_probe      -> REFUSE
+  orders_svc CREATE ROLE ec1_probe        -> REFUSE
+  orders_svc CREATE DATABASE ec1_probe    -> REFUSE
+
+## Information : connexion d'un rôle de service aux autres bases du serveur (non évaluée comme écart)
+  orders_svc -> base postgres   connexion ok ; CREATE TABLE public.ec1_probe : REFUSE
+  orders_svc -> base template1  connexion ok ; CREATE TABLE public.ec1_probe : REFUSE
+
+## Contrainte CHECK de l'inventaire (migration 0001_stock : available >= 0 et reserved >= 0)
+  INSERT available = -1 (refus attendu)                -> CHECK violé stock_available_nonnegative    conforme
+  INSERT reserved = -1 (refus attendu)                 -> CHECK violé stock_reserved_nonnegative     conforme
+  INSERT available = 0, reserved = 0 (accepté)         -> accepté                                    conforme
+  INSERT 2 puis UPDATE available - 3 (refus attendu)   -> CHECK violé stock_available_nonnegative    conforme
+  INSERT 2 puis UPDATE available - 2 (accepté, 0)      -> accepté                                    conforme
+
+OK : tous les résultats réels sont conformes à l'attendu
+=== charge_auto_assign.py
+PostgreSQL 16.8, hub HUB-CHARGE capacité 300, 50 clients concurrents, 3 répétitions ; AUTO_ASSIGN importé de market_delivery.adapters.postgres (10 lignes SQL)
+
+méthode        total rép succès refus occ.finale max vu  durée s débit req/s médiane ms   p95 ms  contrôle
+take_place       285   1    285     0        285    285    1.527         187      109.3    709.0        OK
+take_place       285   2    285     0        285    285    1.356         210      112.1    662.2        OK
+take_place       285   3    285     0        285    285    1.418         201       71.3    683.0        OK
+take_place       400   1    300   100        300    300    1.814         220       61.0    850.9        OK
+take_place       400   2    300   100        300    300    3.554         113      123.5   1008.7        OK
+take_place       400   3    300   100        300    300    3.941         101      216.0   1594.9        OK
+automatic_hub    285   1    285     0        285    285    2.992          95      234.7   1238.0        OK
+automatic_hub    285   2    285     0        285    285    2.657         107      223.5   1241.3        OK
+automatic_hub    285   3    285     0        285    285    2.911          98      191.3   1290.9        OK
+automatic_hub    400   1    300   100        300    300    2.960         135      126.5   1169.2        OK
+automatic_hub    400   2    300   100        300    300    4.393          91      205.3   1707.3        OK
+automatic_hub    400   3    300   100        300    300    3.968         101      193.7   1677.6        OK
+
+Agrégat des 3 répétitions (durées de toutes les requêtes mises ensemble) :
+méthode        total requêtes médiane ms   p95 ms  débit médian req/s
+take_place       285      855       98.8    688.6                 201
+take_place       400     1200      128.7   1149.3                 113
+automatic_hub    285      855      218.2   1265.5                  98
+automatic_hub    400     1200      172.7   1501.4                 101
+
+OK : capacité jamais dépassée, aucune place perdue, toutes les séries conformes

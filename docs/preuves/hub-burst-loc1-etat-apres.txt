@@ -1,0 +1,17 @@
+== APRES
+HUB-LOC-1|142|300|SATURATED
+HUB-LOC-1|285|300|t|2026-12-17 09:10:00+00
+HUB-LOC-1|t|3
+ERROR:  relation "delivery.shipment_promises" does not exist
+LINE 1: select count(*) from delivery.shipment_promises p join deliv...
+                             ^
+3
+== Promesses révisées (reason=HUB_SATURATED) pour les expéditions de HUB-LOC-1
+141|141|2026-12-17 09:06:20.406434+00|2026-12-17 09:06:20.406434+00
+== Exemple avant/après
+00924209-acfe-454c-9f60-13fa987f7fe4|1|INITIAL|2026-12-19 09:52:15.614767+00|2026-12-22 12:52:15.614767+00
+00924209-acfe-454c-9f60-13fa987f7fe4|2|HUB_SATURATED|2026-12-19 09:52:15.614767+00|2026-12-22 12:52:15.614767+00
+== Alertes
+18be03f0-ccbc-5bb2-8389-edb197393bfd|2026-12-13 11:16:21.151295+00
+c261fb53-5915-5ab9-854a-339f84708344|2026-12-15 06:00:47.972771+00
+abd2ae24-daa0-53b3-b40e-7e93cdea396e|2026-12-17 09:06:20.395471+00

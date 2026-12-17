@@ -135,7 +135,9 @@ class MemoryRepository:
         hub = self.hubs[hub_id]
         if hub.occupied < 1:
             raise InconsistentOccupancy("occupation incohérente")
-        self.hubs[hub_id] = replace(hub, occupied=hub.occupied - 1)
+        occupied = hub.occupied - 1
+        status = "OPEN" if hub.status == "SATURATED" and occupied < hub.capacity * 0.80 else hub.status
+        self.hubs[hub_id] = replace(hub, occupied=occupied, status=status)
 
     async def manual_place(self, hub_id):
         self.manual.append(hub_id)

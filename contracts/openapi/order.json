@@ -56,6 +56,11 @@
         ],
         "summary": "Create",
         "operationId": "create_v1_orders_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "idempotency-key",
@@ -191,6 +196,11 @@
         ],
         "summary": "List Orders",
         "operationId": "list_orders_v1_orders_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -286,6 +296,11 @@
         ],
         "summary": "Summary",
         "operationId": "summary_v1_orders_summary_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "x-user-role",
@@ -415,6 +430,11 @@
         ],
         "summary": "Get",
         "operationId": "get_v1_orders__order_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "order_id",
@@ -911,6 +931,13 @@
           "type"
         ],
         "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "description": "Jeton JWT RS256. Il est vérifié par le gateway (auth_request vers le service auth) ; le service ne lit que X-User-Id et X-User-Role posés par le gateway et applique lui-même ses règles de rôle.",
+        "scheme": "bearer"
       }
     }
   }

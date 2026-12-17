@@ -1,0 +1,54 @@
+== Couche ec1-minio:test sur market-minio:latest (script de démarrage et politiques du dépôt, sans recompiler MinIO)
+== Démarrage de ec1-minio-matrice (comptes : service, ingestion, traitement, consultation)
+
+== Matrice (résultat réel ; « ≠ attendu » marque une cellule qui diffère de l attendu)
+| Identité | Lister raw | Lire raw | Écrire raw | Supprimer raw | Écrire staging | Lire consumption | Écrire consumption | Supprimer consumption |
+|---|---|---|---|---|---|---|---|---|
+| Compte de service historique | autorisé | autorisé | autorisé | autorisé | autorisé | autorisé | autorisé | autorisé |
+| Ingestion | autorisé | autorisé | autorisé | REFUSÉ | REFUSÉ | REFUSÉ | REFUSÉ | REFUSÉ |
+| Traitement (Spark batch) | autorisé | autorisé | REFUSÉ | REFUSÉ | autorisé | autorisé | autorisé | autorisé |
+| Consultation | REFUSÉ | REFUSÉ | REFUSÉ | REFUSÉ | REFUSÉ | autorisé | REFUSÉ | REFUSÉ |
+
+Lecture anonyme : raw -> HTTP 403 ; consumption -> HTTP 403 (attendu : 403 et 403)
+Politiques attachées :
+  market-lakehouse -> PolicyName: market-lakehouse
+  market-ingestion -> PolicyName: market-ingestion
+  market-traitement -> PolicyName: market-traitement
+  market-consultation -> PolicyName: market-consultation
+
+== Rétrocompatibilité : démarrage avec le seul compte de service (aucune variable de rôle)
+Comptes MinIO créés : 1 (attendu : 1, le compte de service)
+== Garde-fous (le démarrage doit être refusé, code 1)
+Garde-fou « identifiant sans mot de passe » : code de sortie 1 ; message : Le compte MinIO « ingestion » exige un identifiant et un mot de passe.
+Garde-fou « mot de passe d'exemple hors local » : code de sortie 1 ; message : Définissez un mot de passe pour le compte MinIO « ingestion » hors environnement local.
+Garde-fou « mot de passe identique au compte racine » : code de sortie 1 ; message : Le compte MinIO « consultation » doit avoir un mot de passe distinct des autres comptes.
+Garde-fou « identifiant identique entre deux rôles » : code de sortie 1 ; message : Le compte MinIO « traitement » doit avoir un identifiant distinct des autres comptes.
+
+== Essai réel Delta/Spark S3A avec l'identité « traitement » (image market-batch:latest en lecture seule)
+ETAPE|lire raw (JSON brut)|OK
+ETAPE|écrire raw refusé|ECHEC|Py4JJavaError (AccessDenied)
+ETAPE|Delta staging : créer|OK
+ETAPE|Delta staging : ajouter|OK
+ETAPE|Delta staging : DELETE lignes|OK
+ETAPE|Delta staging : OPTIMIZE|OK
+ETAPE|Delta staging : VACUUM 0 h|OK
+ETAPE|Delta staging : relire|OK
+ETAPE|Delta curated : créer|OK
+ETAPE|Delta consumption : créer|OK
+ETAPE|Delta consumption : réécrire (overwrite)|OK
+
+== Contrôle négatif : même politique SANS s3:DeleteObject (informatif, ne fait pas échouer le script)
+ETAPE|lire raw (JSON brut)|OK
+ETAPE|écrire raw refusé|ECHEC|Py4JJavaError (AccessDenied)
+ETAPE|Delta staging : créer|OK
+ETAPE|Delta staging : ajouter|OK
+ETAPE|Delta staging : DELETE lignes|OK
+ETAPE|Delta staging : OPTIMIZE|OK
+ETAPE|Delta staging : VACUUM 0 h|OK
+ETAPE|Delta staging : relire|OK
+ETAPE|Delta curated : créer|OK
+ETAPE|Delta consumption : créer|OK
+ETAPE|Delta consumption : réécrire (overwrite)|OK
+
+RÉSULTAT : toutes les cellules correspondent à l attendu.
+exit=0

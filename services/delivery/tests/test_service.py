@@ -111,3 +111,17 @@ async def test_unknown_shipment_outcome_stays_definitive_after_creation(reposito
     repository.shipments["future-shipment"] = replace(repository.shipments[shipment], id="future-shipment")
     assert await service.apply_event(event) == first
     assert repository.shipments[shipment].status == Status.CREATED
+
+
+async def test_saturated_hub_reopens_below_the_reopen_ratio_only(repository):
+    from market_delivery.domain.model import Hub
+
+    service = DeliveryService(repository)
+    shipment = await make_shipment(service)
+    repository.hubs["HUB-LOC-1"] = Hub("HUB-LOC-1", 10, 9, "SATURATED")  # 90 % occupé, alerte reçue
+    chain = [Status.PICKING, Status.PACKED, Status.HANDED_TO_CARRIER, Status.IN_TRANSIT,
+             Status.AT_HUB, Status.OUT_FOR_DELIVERY, Status.DELIVERED]
+    for status in chain:
+        await service.apply_event(Event(str(uuid4()), shipment, status, STAMP))
+    assert repository.hubs["HUB-LOC-1"].occupied == 8  # 80 % : le seuil est strict, le hub reste saturé
+    assert repository.hubs["HUB-LOC-1"].status == "SATURATED"

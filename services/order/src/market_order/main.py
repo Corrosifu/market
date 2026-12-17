@@ -57,6 +57,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         delivery=(HttpDelivery(Dependency("delivery", settings.delivery_url, settings.delivery_timeout_seconds,
                                           http, settings)) if settings.delivery_url else None),
         catalog=catalog,
+        stub_price_allowed=settings.environment == "local",
     )
     app.state.orders, app.state.service, app.state.catalog = repository, service, catalog
     stop = asyncio.Event()

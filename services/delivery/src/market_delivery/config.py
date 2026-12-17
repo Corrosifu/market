@@ -31,6 +31,8 @@ class Settings(ServiceSettings):
     promise_p90_hours: int = Field(default=DEFAULT_PROMISE_P90_HOURS, ge=1)
     promise_basis_n: int = Field(default=DEFAULT_PROMISE_BASIS_N, gt=0)
     promise_basis_label: str = DEFAULT_PROMISE_BASIS_LABEL
+    # Hypothèse : un hub saturé (alerte à 90 %) rouvre quand son occupation repasse sous 80 % de sa capacité.
+    hub_reopen_ratio: float = Field(default=0.80, gt=0, lt=1, validation_alias="HUB_REOPEN_RATIO")
 
     @field_validator("promise_basis_label")
     @classmethod

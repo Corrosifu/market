@@ -3,6 +3,7 @@ from collections import defaultdict
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
+from decimal import Decimal
 from typing import cast
 from uuid import UUID, uuid4
 
@@ -71,9 +72,14 @@ def hub_row(row: RowMapping | None) -> Hub | None:
     return None if row is None else Hub(row["hub_id"], row["capacity"], row["occupied"], row["status"])
 
 
+# Hypothèse : réouverture sous 80 % d'occupation (saturation à 90 %) ; réglable par HUB_REOPEN_RATIO.
+DEFAULT_REOPEN_RATIO = 0.80
+
+
 class PostgresTransaction:
-    def __init__(self, connection: AsyncConnection) -> None:
+    def __init__(self, connection: AsyncConnection, reopen_ratio: float = DEFAULT_REOPEN_RATIO) -> None:
         self.connection = connection
+        self.reopen_ratio = reopen_ratio
 
     async def lock_order(self, order_id: str) -> None:
         await self.connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
@@ -195,6 +201,11 @@ class PostgresTransaction:
             WHERE hub_id = :hub AND occupied > 0 RETURNING hub_id"""), {"hub": hub_id})
         if result.scalar_one_or_none() is None:
             raise InconsistentOccupancy("Occupation incohérente à la libération ; transaction annulée")
+        # Hystérésis : un hub saturé rouvre seulement sous le seuil de réouverture, pas dès la première libération.
+        await self.connection.execute(text("""UPDATE delivery.hub_occupancy
+            SET status = 'OPEN', updated_at = now()
+            WHERE hub_id = :hub AND status = 'SATURATED' AND occupied < capacity * CAST(:ratio AS numeric)"""),
+            {"hub": hub_id, "ratio": Decimal(str(self.reopen_ratio))})
 
     async def manual_place(self, hub_id: str) -> None:
         await self.connection.execute(text("INSERT INTO delivery.hub_manual_places (id, hub_id) VALUES (:id, :hub)"),
@@ -286,13 +297,14 @@ class PostgresTransaction:
 
 
 class PostgresDelivery:
-    def __init__(self, engine: AsyncEngine) -> None:
+    def __init__(self, engine: AsyncEngine, reopen_ratio: float = DEFAULT_REOPEN_RATIO) -> None:
         self.engine = engine
+        self.reopen_ratio = reopen_ratio
 
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator[Transaction]:
         async with self.engine.begin() as connection:
-            yield PostgresTransaction(connection)
+            yield PostgresTransaction(connection, self.reopen_ratio)
 
     async def ready(self) -> bool:
         async with self.engine.connect() as connection:

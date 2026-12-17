@@ -291,6 +291,8 @@ services:
       PROMISE_P50_HOURS: ${PROMISE_P50_HOURS:-73}
       PROMISE_P90_HOURS: ${PROMISE_P90_HOURS:-148}
       PROMISE_BASIS_N: ${PROMISE_BASIS_N:-1262}
+      # Hypothèse : un hub saturé rouvre sous ce taux d'occupation (lu par le service delivery).
+      HUB_REOPEN_RATIO: ${HUB_REOPEN_RATIO:-0.80}
       PROMISE_BASIS_LABEL: "${PROMISE_BASIS_LABEL:-1 262 colis livrés synthétiques du jeu de démonstration}"
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).close()"]
@@ -407,6 +409,13 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
       MINIO_SERVICE_USER: ${MINIO_SERVICE_USER:-market-lakehouse}
       MINIO_SERVICE_PASSWORD: ${MINIO_SERVICE_PASSWORD:-change-me-lakehouse-local}
+      # Comptes par rôle (moindre privilège), facultatifs : vides, aucun compte n'est créé (voir .env.example).
+      MINIO_INGEST_USER: ${MINIO_INGEST_USER:-}
+      MINIO_INGEST_PASSWORD: ${MINIO_INGEST_PASSWORD:-}
+      MINIO_PROCESS_USER: ${MINIO_PROCESS_USER:-}
+      MINIO_PROCESS_PASSWORD: ${MINIO_PROCESS_PASSWORD:-}
+      MINIO_READ_USER: ${MINIO_READ_USER:-}
+      MINIO_READ_PASSWORD: ${MINIO_READ_PASSWORD:-}
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"

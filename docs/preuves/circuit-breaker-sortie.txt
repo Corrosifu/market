@@ -1,0 +1,64 @@
+# Preuve du circuit breaker, profil order
+Python 3.12.10 sur Windows 11, horloge time.perf_counter.
+Profil `order` (services/order/src/market_order/config.py (défauts de Settings)) : seuil d'ouverture 3 échecs, réarmement 5 s, délai par appel 1 s, 3 tentatives, attente 0.1 s, bulkhead 20.
+Un appel client toutes les 50 ms (résolution de la mesure de reprise).
+
+## Cycle détaillé : panne, ouverture, essai raté (réouverture), reprise, fermeture
+| Mesure                                                   | Valeur |
+| -------------------------------------------------------- | ------ |
+| Panne de la dépendance (mode refused)                    | t = 0 |
+| Échecs réels avant ouverture (appels vers la dépendance) | 3 |
+| Appels du client pour y arriver                          | 1 appel(s) échoué(s), 3 tentatives chacun au plus |
+| Instant d'ouverture du circuit                           | 0.203 s |
+| Appels refusés immédiatement (CircuitOpenError)          | 210 |
+| Appels réels vers la dépendance pendant ces refus        | 0 |
+| Latence d'un refus (médiane / max)                       | 0.0 ms / 1.2 ms |
+| Instant de demi-ouverture (1re)                          | 5.203 s |
+| Délai ouverture → demi-ouverture                         | 4.999 s |
+| 1er appel d'essai (dépendance toujours en panne)         | 5.203 s |
+| Réouverture après essai raté                             | 5.219 s |
+| Reprise de la dépendance                                 | 5.762 s |
+| Premier succès du client                                 | 10.247 s |
+| Fermeture du circuit (état CLOSED observé)               | 10.262 s |
+| Temps de reprise (reprise → premier succès)              | 4.485 s |
+
+Transitions observées :
+  t =    0.203 s  open
+  t =    5.203 s  half_open
+  t =    5.219 s  open
+  t =   10.216 s  half_open
+  t =   10.262 s  closed
+
+## Variante : dépendance muette (aucune réponse), le délai par appel s'applique
+| Mesure                                                   | Valeur |
+| -------------------------------------------------------- | ------ |
+| Panne de la dépendance (mode silent)                     | t = 0 |
+| Échecs réels avant ouverture (appels vers la dépendance) | 3 |
+| Appels du client pour y arriver                          | 1 appel(s) échoué(s), 3 tentatives chacun au plus |
+| Instant d'ouverture du circuit                           | 3.163 s |
+| Appels refusés immédiatement (CircuitOpenError)          | 106 |
+| Appels réels vers la dépendance pendant ces refus        | 0 |
+| Latence d'un refus (médiane / max)                       | 0.0 ms / 0.2 ms |
+| Instant de demi-ouverture (1re)                          | 8.156 s |
+| Délai ouverture → demi-ouverture                         | 4.993 s |
+| Reprise de la dépendance                                 | 5.673 s |
+| Premier succès du client                                 | 8.172 s |
+| Fermeture du circuit (état CLOSED observé)               | 8.187 s |
+| Temps de reprise (reprise → premier succès)              | 2.499 s |
+
+## Temps de reprise, N = 10 cycles (reprise de la dépendance étalée dans la fenêtre d'ouverture)
+| Cycle | Reprise après l'ouverture | Temps de reprise | Refus immédiats |
+| ----- | ------------------------- | ---------------- | --------------- |
+| 1 | 0.250 s | 4.741 s | 105 |
+| 2 | 0.750 s | 4.215 s | 105 |
+| 3 | 1.250 s | 3.750 s | 106 |
+| 4 | 1.750 s | 3.245 s | 106 |
+| 5 | 2.250 s | 2.726 s | 105 |
+| 6 | 2.750 s | 2.236 s | 106 |
+| 7 | 3.250 s | 1.761 s | 106 |
+| 8 | 3.750 s | 1.277 s | 106 |
+| 9 | 4.250 s | 0.730 s | 105 |
+| 10 | 4.750 s | 0.252 s | 106 |
+
+Temps de reprise : médiane 2.481 s, min 0.252 s, max 4.741 s.
+Borne attendue : réarmement 5 s + une période d'appel ; max observé dans la borne (5.150 s).

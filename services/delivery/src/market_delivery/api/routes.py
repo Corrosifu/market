@@ -4,13 +4,26 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
+from fastapi.security import HTTPBearer
 from market_common.roles import CUSTOMERS, INTERNAL_READERS, LOGISTICS_WRITERS, has_role
 from market_delivery.application.service import DeliveryService
 from market_delivery.domain.model import Event, Line, OrderShipmentState, Promise, Status
 from market_delivery.validation import HUB_ID_MAX_LENGTH, NoNulText
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+# Déclare `securitySchemes` et `security` dans l'OpenAPI ; ne refuse jamais lui-même (`auto_error=False`) :
+# le jeton est vérifié par le gateway, les rôles par les gardes de ce module.
+bearer = HTTPBearer(auto_error=False, description=(
+    "Jeton JWT RS256. Il est vérifié par le gateway (auth_request vers le service auth) ; le service ne lit que "
+    "X-User-Id et X-User-Role posés par le gateway et applique lui-même ses règles de rôle."
+))
+
 router = APIRouter()
+
+INTERNAL_ROUTE = (
+    "Route interne, appelée par order sur le réseau compose : le gateway la refuse (404) et le service ne lit "
+    "aucune identité, donc aucun schéma de sécurité n'est déclaré."
+)
 
 
 class Input(BaseModel):
@@ -155,14 +168,18 @@ def shipment_reader(user: Identity) -> tuple[str, str]:
     return user
 
 
-@router.post("/v1/shipments", status_code=201, response_model=list[Summary],
+WRITER = [Depends(logistics_writer), Depends(bearer)]
+READER = [Depends(internal_reader), Depends(bearer)]
+
+
+@router.post("/v1/shipments", status_code=201, response_model=list[Summary], description=INTERNAL_ROUTE,
              responses={409: {"description": "Lignes différentes pour la même commande"}})
 async def create(body: Creation, request: Request) -> list[dict[str, object]]:
     return await service(request).create(body.order_id, body.customer_id,
                                          tuple(Line(r.sku, r.quantity, r.seller_id) for r in body.lines))
 
 
-@router.get("/v1/orders/{order_id}/shipments", response_model=list[Summary],
+@router.get("/v1/orders/{order_id}/shipments", response_model=list[Summary], dependencies=[Depends(bearer)],
             responses={**ACCESS_ERRORS, 404: {"description": "Invisible ou inconnue"}})
 async def shipments(order_id: NoNulText, request: Request,
                     user: Annotated[tuple[str, str], Depends(shipment_reader)]) -> list[dict[str, object]]:
@@ -170,7 +187,7 @@ async def shipments(order_id: NoNulText, request: Request,
 
 
 @router.get(
-    "/v1/shipments/delays", dependencies=[Depends(internal_reader)], response_model=ShipmentDelays,
+    "/v1/shipments/delays", dependencies=READER, response_model=ShipmentDelays,
     responses=ACCESS_ERRORS,
 )
 async def delays(
@@ -181,7 +198,7 @@ async def delays(
 
 
 @router.get(
-    "/v1/shipments/by-orders", dependencies=[Depends(internal_reader)], response_model=ShipmentOrderStates,
+    "/v1/shipments/by-orders", dependencies=READER, response_model=ShipmentOrderStates,
     responses=ACCESS_ERRORS,
 )
 async def shipments_by_orders(
@@ -194,14 +211,14 @@ async def shipments_by_orders(
     return {"items": await service(request).states_by_order(ids)}
 
 
-@router.get("/v1/shipments/{shipment_id}", response_model=Detail,
+@router.get("/v1/shipments/{shipment_id}", response_model=Detail, dependencies=[Depends(bearer)],
             responses={**ACCESS_ERRORS, 404: {"description": "Invisible ou inconnue"}})
 async def detail(shipment_id: NoNulText, request: Request,
                  user: Annotated[tuple[str, str], Depends(shipment_reader)]) -> dict[str, object]:
     return await service(request).detail(shipment_id, *user)
 
 
-@router.post("/v1/shipments/{shipment_id}/events", dependencies=[Depends(logistics_writer)],
+@router.post("/v1/shipments/{shipment_id}/events", dependencies=WRITER,
              response_model=EventResponse,
              responses={**ACCESS_ERRORS,
                         404: {"description": "Expédition inconnue"}, 409: {"description": "Transition interdite"}})
@@ -211,25 +228,25 @@ async def event(shipment_id: NoNulText, body: EventInput, request: Request) -> J
     return JSONResponse(outcome.body, status_code=outcome.code)
 
 
-@router.post("/v1/hubs/assign", dependencies=[Depends(logistics_writer)], response_model=AssignmentResponse,
+@router.post("/v1/hubs/assign", dependencies=WRITER, response_model=AssignmentResponse,
              responses={**ACCESS_ERRORS,
                         404: {"description": "Hub préféré inconnu"}, 409: {"description": "Aucune place disponible"}})
 async def assign_preferred(body: PreferredAssignment, request: Request) -> dict[str, object]:
     return await service(request).assign_preferred(body.preferred_hub)
 
 
-@router.get("/v1/hubs", dependencies=[Depends(internal_reader)], response_model=HubList, responses=ACCESS_ERRORS)
+@router.get("/v1/hubs", dependencies=READER, response_model=HubList, responses=ACCESS_ERRORS)
 async def hubs(request: Request) -> dict[str, object]:
     return {"items": await service(request).list_hubs()}
 
 
-@router.get("/v1/hubs/{hub_id}", dependencies=[Depends(internal_reader)], response_model=HubResponse,
+@router.get("/v1/hubs/{hub_id}", dependencies=READER, response_model=HubResponse,
             responses={**ACCESS_ERRORS, 404: {"description": "Hub inconnu"}})
 async def hub(hub_id: NoNulText, request: Request) -> dict[str, object]:
     return await service(request).hub(hub_id)
 
 
-@router.post("/v1/hubs/{hub_id}/assign", dependencies=[Depends(logistics_writer)], response_model=AssignmentResponse,
+@router.post("/v1/hubs/{hub_id}/assign", dependencies=WRITER, response_model=AssignmentResponse,
              responses={**ACCESS_ERRORS, 404: {"description": "Hub ou expédition inconnu"},
                         409: {"description": "Plein, saturé, déjà affectée ou terminale"}})
 async def assign(hub_id: NoNulText, request: Request, body: Assignment | None = None) -> dict[str, object]:

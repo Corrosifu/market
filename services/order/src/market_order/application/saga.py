@@ -25,12 +25,15 @@ class OrderService:
         delivery: Delivery | None = None,
         *,
         catalog: Catalog,
+        stub_price_allowed: bool = False,
     ) -> None:
         self.orders, self.inventory, self.payment = orders, inventory, payment
         self.delivery, self.catalog = delivery, catalog
         if delivery is None:
             logger.warning("DELIVERY_URL vide : étape expéditions sautée en mode local")
         self.unit_price, self.stuck_seconds = unit_price, stuck_seconds
+        # Prix de repli : bouchon de démonstration. Hors `local`, une référence inconnue du catalogue est refusée.
+        self.stub_price_allowed = stub_price_allowed
         # Le service est mono-worker : aucune reprise locale ne prend une requête encore active.
         self.active: set[str] = set()
 
@@ -42,6 +45,11 @@ class OrderService:
             return existing
         skus = tuple(dict.fromkeys(item.sku for item in lines))
         catalog_prices = await self.catalog.prices(skus)
+        unquoted = [sku for sku in skus if sku not in catalog_prices]
+        if unquoted and not self.stub_price_allowed:
+            raise InvalidOrder("Référence absente du catalogue : " + ", ".join(unquoted))
+        if unquoted:
+            logger.warning("prix de repli appliqué à %d référence(s) hors catalogue (local)", len(unquoted))
         prices = {sku: catalog_prices.get(sku, self.unit_price) for sku in skus}
         total = sum((prices[line.sku] * line.quantity for line in lines), Decimal(0))
         if total <= 0 or total > Decimal("9999999999.99"):

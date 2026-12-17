@@ -164,6 +164,7 @@ async def test_order_quotes_each_sku_and_replays_without_repricing(postgres):
             settings.order_stub_unit_price_gbp,
             60,
             catalog=HttpCatalog(Dependency("catalog", str(settings.catalog_url), 1, dependencies, settings)),
+            stub_price_allowed=settings.environment == "local",
         )
         headers = {"X-User-Id": "user", "X-User-Role": Role.CLIENT, "Idempotency-Key": "quote"}
         lines = [{"sku": "a", "quantity": 2}, {"sku": "b", "quantity": 3}, {"sku": "unknown", "quantity": 1}]

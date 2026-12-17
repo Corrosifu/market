@@ -3,10 +3,23 @@ from dataclasses import asdict
 from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
+from fastapi.security import HTTPBearer
 from market_common.roles import INTERNAL_READERS, STOCK_WRITERS, has_role
 from market_inventory.application.ports import Inventory
 from market_inventory.domain.model import InvalidReservation, Line, ReservationConflict, Status, UnknownReservation
 from pydantic import BaseModel, Field
+
+# Déclare `securitySchemes` et `security` dans l'OpenAPI ; ne refuse jamais lui-même (`auto_error=False`) :
+# le jeton est vérifié par le gateway, les rôles par les gardes de ce module.
+bearer = HTTPBearer(auto_error=False, description=(
+    "Jeton JWT RS256. Il est vérifié par le gateway (auth_request vers le service auth) ; le service ne lit que "
+    "X-User-Id et X-User-Role posés par le gateway et applique lui-même ses règles de rôle."
+))
+
+INTERNAL_ROUTE = (
+    "Route interne, appelée par order sur le réseau compose : le gateway la refuse (404) et le service ne lit "
+    "aucune identité, donc aucun schéma de sécurité n'est déclaré."
+)
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -92,6 +105,7 @@ def repository(request: Request) -> Inventory:
 @router.post(
     "/v1/reservations",
     status_code=201,
+    description=INTERNAL_ROUTE,
     response_model=ReservationResponse,
     responses={409: {"description": "Stock insuffisant ou réservation incompatible"}},
 )
@@ -118,19 +132,24 @@ async def finish(order_id: str, status: Status, request: Request) -> Response:
 @router.post(
     "/v1/reservations/{order_id}/confirm",
     status_code=204,
+    description=INTERNAL_ROUTE,
     responses={404: {"description": "Réservation inconnue"}, 409: {"description": "Déjà libérée"}},
 )
 async def confirm(order_id: str, request: Request) -> Response:
     return await finish(order_id, Status.CONFIRMED, request)
 
 
-@router.post("/v1/reservations/{order_id}/release", status_code=204, responses={409: {"description": "Déjà confirmée"}})
+@router.post(
+    "/v1/reservations/{order_id}/release", status_code=204, description=INTERNAL_ROUTE,
+    responses={409: {"description": "Déjà confirmée"}},
+)
 async def release(order_id: str, request: Request) -> Response:
     return await finish(order_id, Status.RELEASED, request)
 
 
 @router.get(
-    "/v1/inventory", dependencies=[Depends(internal_reader)], response_model=StockList, responses=ACCESS_ERRORS,
+    "/v1/inventory", dependencies=[Depends(internal_reader), Depends(bearer)], response_model=StockList,
+    responses=ACCESS_ERRORS,
 )
 async def list_stock(
     request: Request,
@@ -156,7 +175,7 @@ async def list_stock(
 
 
 @router.get(
-    "/v1/inventory/{sku}", dependencies=[Depends(internal_reader)], response_model=StockResponse,
+    "/v1/inventory/{sku}", dependencies=[Depends(internal_reader), Depends(bearer)], response_model=StockResponse,
     responses={**ACCESS_ERRORS, 404: {"description": "Stock inconnu"}},
 )
 async def stock(sku: StockSku, request: Request) -> dict[str, object]:
@@ -167,7 +186,7 @@ async def stock(sku: StockSku, request: Request) -> dict[str, object]:
 
 
 @router.put(
-    "/v1/inventory/{sku}", dependencies=[Depends(stock_writer)], response_model=StockResponse,
+    "/v1/inventory/{sku}", dependencies=[Depends(stock_writer), Depends(bearer)], response_model=StockResponse,
     responses=ACCESS_ERRORS,
 )
 async def put_stock(sku: StockSku, body: StockUpdate, request: Request) -> dict[str, object]:
@@ -181,7 +200,7 @@ async def put_stock(sku: StockSku, body: StockUpdate, request: Request) -> dict[
 
 
 @router.delete(
-    "/v1/inventory/{sku}", dependencies=[Depends(stock_writer)], status_code=204,
+    "/v1/inventory/{sku}", dependencies=[Depends(stock_writer), Depends(bearer)], status_code=204,
     responses={**ACCESS_ERRORS, 404: {"description": "Stock inconnu"}, 409: {"description": "Stock déjà réservé"}},
 )
 async def delete_stock(sku: StockSku, request: Request) -> Response:

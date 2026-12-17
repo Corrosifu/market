@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi.security import HTTPBearer
 from fastapi.sse import EventSourceResponse
 from market_common.roles import ADMINS, INTERNAL_READERS, OVERVIEW_READERS
 from market_dashboard_api.application.dashboard import Dashboard, access_matrix
@@ -40,7 +41,14 @@ auth_errors: dict[int | str, dict[str, Any]] = {
     401: {"description": "Identité requise", "model": DashboardError},
     403: {"description": "Rôle insuffisant", "model": DashboardError},
 }
-router = APIRouter(prefix="/v1/dashboard", tags=["dashboard"], responses=auth_errors)
+# Déclare `securitySchemes` et `security` dans l'OpenAPI ; ne refuse jamais lui-même (`auto_error=False`) :
+# le jeton est vérifié par le gateway, les rôles par les gardes de ce module.
+bearer = HTTPBearer(auto_error=False, description=(
+    "Jeton JWT RS256. Il est vérifié par le gateway (auth_request vers le service auth) ; le service ne lit que "
+    "X-User-Id et X-User-Role posés par le gateway et applique lui-même ses règles de rôle."
+))
+
+router = APIRouter(prefix="/v1/dashboard", tags=["dashboard"], responses=auth_errors, dependencies=[Depends(bearer)])
 unavailable: dict[int | str, dict[str, Any]] = {
     503: {"description": "Source indisponible", "model": DashboardError},
 }

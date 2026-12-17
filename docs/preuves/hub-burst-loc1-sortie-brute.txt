@@ -1,0 +1,61 @@
+== AVANT 2026-12-17T10:06:08
+10:06:08|OPEN|142/300|alertes=2
+HUB-LOC-1|f|2
+141
+ERROR:  relation "delivery.shipment_promises" does not exist
+LINE 1: select count(*) from delivery.shipment_promises p join deliv...
+                             ^
+10:06:11|OPEN|142/300|alertes=2
+== COMMANDE hub-burst 2026-12-17T10:06:14
+10:06:14|OPEN|142/300|alertes=2
+ Container market-simulator-run-7c2c26da2cc0 Created 
+{"timestamp": "2026-12-17T09:06:16.850+00:00", "level": "INFO", "service": "simulator", "logger": "__main__", "message": "début de simulation ; mode=hub-burst", "trace_id": null}
+{"published": 285, "duplicates": 0, "ignored": 0}
+10:06:18|OPEN|142/300|alertes=2
+10:06:22|SATURATED|142/300|alertes=3
+10:06:26|SATURATED|142/300|alertes=3
+10:06:29|SATURATED|142/300|alertes=3
+10:06:33|SATURATED|142/300|alertes=3
+10:06:37|SATURATED|142/300|alertes=3
+10:06:40|SATURATED|142/300|alertes=3
+10:06:44|SATURATED|142/300|alertes=3
+10:06:48|SATURATED|142/300|alertes=3
+10:06:51|SATURATED|142/300|alertes=3
+10:06:55|SATURATED|142/300|alertes=3
+10:06:59|SATURATED|142/300|alertes=3
+10:07:02|SATURATED|142/300|alertes=3
+10:07:06|SATURATED|142/300|alertes=3
+10:07:10|SATURATED|142/300|alertes=3
+10:07:13|SATURATED|142/300|alertes=3
+10:07:17|SATURATED|142/300|alertes=3
+10:07:21|SATURATED|142/300|alertes=3
+10:07:25|SATURATED|142/300|alertes=3
+10:07:28|SATURATED|142/300|alertes=3
+10:07:32|SATURATED|142/300|alertes=3
+10:07:36|SATURATED|142/300|alertes=3
+10:07:39|SATURATED|142/300|alertes=3
+10:07:43|SATURATED|142/300|alertes=3
+10:07:47|SATURATED|142/300|alertes=3
+10:07:50|SATURATED|142/300|alertes=3
+10:07:54|SATURATED|142/300|alertes=3
+10:07:58|SATURATED|142/300|alertes=3
+10:08:01|SATURATED|142/300|alertes=3
+10:08:05|SATURATED|142/300|alertes=3
+10:08:09|SATURATED|142/300|alertes=3
+10:08:12|SATURATED|142/300|alertes=3
+10:08:16|SATURATED|142/300|alertes=3
+10:08:20|SATURATED|142/300|alertes=3
+10:08:23|SATURATED|142/300|alertes=3
+10:08:27|SATURATED|142/300|alertes=3
+10:08:31|SATURATED|142/300|alertes=3
+10:08:34|SATURATED|142/300|alertes=3
+10:08:38|SATURATED|142/300|alertes=3
+10:08:42|SATURATED|142/300|alertes=3
+10:08:45|SATURATED|142/300|alertes=3
+10:08:49|SATURATED|142/300|alertes=3
+10:08:53|SATURATED|142/300|alertes=3
+10:08:56|SATURATED|142/300|alertes=3
+10:09:00|SATURATED|142/300|alertes=3
+10:09:04|SATURATED|142/300|alertes=3
+10:09:07|SATURATED|142/300|alertes=3
+10:09:11|SATURATED|142/300|alertes=3

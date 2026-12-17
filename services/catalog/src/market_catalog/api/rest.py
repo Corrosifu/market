@@ -12,6 +12,7 @@ from typing import Annotated, Any, Literal, cast
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from fastapi.responses import Response
 from fastapi.routing import APIRoute
+from fastapi.security import HTTPBearer
 from market_catalog.application.products import (
     Availability,
     CatalogInventory,
@@ -286,6 +287,13 @@ def require_internal_reader(x_user_role: UserRole = None, x_user_id: UserId = No
         raise HTTPException(status_code=403, detail="rôle insuffisant")
 
 
+# Déclare `securitySchemes` et `security` dans l'OpenAPI ; ne refuse jamais lui-même (`auto_error=False`) :
+# le jeton est vérifié par le gateway, les rôles par les gardes ci-dessus.
+bearer = HTTPBearer(auto_error=False, description=(
+    "Jeton JWT RS256. Il est vérifié par le gateway (auth_request vers le service auth) ; le service ne lit que "
+    "X-User-Id et X-User-Role posés par le gateway et applique lui-même ses règles de rôle."
+))
+
 router = APIRouter(prefix="/v1/catalog", tags=["catalogue"], route_class=CatalogRoute)
 
 VALIDATION_ERROR_CONTENT = {"application/json": {"schema": {"anyOf": [
@@ -376,7 +384,7 @@ CREATION_REFUSALS: dict[int | str, dict[str, Any]] = {
 
 
 @router.get(
-    "/prices", dependencies=[Depends(require_internal_reader)],
+    "/prices", dependencies=[Depends(require_internal_reader), Depends(bearer)],
     description="Lecture interne des offres GBP, y compris celles des produits archivés.",
     responses={
         401: CREATION_REFUSALS[401],
@@ -403,7 +411,7 @@ async def get_prices(
     return PriceBatchOut(items=items)
 
 
-@router.post("/products", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_writer)],
+@router.post("/products", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_writer), Depends(bearer)],
              responses=CREATION_REFUSALS)
 async def post_product(
     body: ProductIn,
@@ -427,7 +435,7 @@ WRITE_REFUSALS: dict[int | str, dict[str, Any]] = {
 }
 
 
-@router.patch("/products/{id}", dependencies=[Depends(require_writer)],
+@router.patch("/products/{id}", dependencies=[Depends(require_writer), Depends(bearer)],
               responses={**WRITE_REFUSALS, 422: CREATION_REFUSALS[422]})
 async def patch_product(
     id: str,
@@ -445,7 +453,7 @@ async def patch_product(
     return ProductOut.of(view, now)
 
 
-@router.post("/products/{id}/archive", dependencies=[Depends(require_writer)], responses={
+@router.post("/products/{id}/archive", dependencies=[Depends(require_writer), Depends(bearer)], responses={
     **WRITE_REFUSALS,
     409: {"model": ErrorOut, "description": "Suppression en cours."},
 })
@@ -456,7 +464,7 @@ async def archive_product(
     return ProductStateOut(id=product.id, status=product.status)
 
 
-@router.post("/products/{id}/restore", dependencies=[Depends(require_writer)], responses={
+@router.post("/products/{id}/restore", dependencies=[Depends(require_writer), Depends(bearer)], responses={
     **WRITE_REFUSALS,
     409: {"model": ErrorOut, "description": "Suppression en cours ou produit avec SKU sans ligne de stock."},
     503: {"model": ErrorOut, "description": "Inventaire indisponible."},
@@ -468,7 +476,7 @@ async def restore_product(
     return ProductStateOut(id=product.id, status=product.status)
 
 
-@router.delete("/products/{id}", status_code=204, dependencies=[Depends(require_writer)], responses={
+@router.delete("/products/{id}", status_code=204, dependencies=[Depends(require_writer), Depends(bearer)], responses={
     **WRITE_REFUSALS,
     409: {"model": ErrorOut, "description": "SKU déjà réservé. Archivez le produit."},
     503: {"model": ErrorOut, "description": "Suppression du stock indisponible."},
@@ -479,7 +487,7 @@ async def remove_product(
     await delete_product(repo, inventory, id, role=x_user_role, user_id=x_user_id)
 
 
-@router.put("/products/{id}/promotion", dependencies=[Depends(require_writer)], responses={
+@router.put("/products/{id}/promotion", dependencies=[Depends(require_writer), Depends(bearer)], responses={
     **WRITE_REFUSALS,
     404: {"model": ErrorOut, "description": "Produit inconnu ou en cours de suppression."},
     409: {"model": ErrorOut, "description": "Produit sans offre GBP."},
@@ -493,7 +501,7 @@ async def put_promotion(
     return PromotionOut.of(cast(Promotion, offer.promotion), datetime.now(UTC))  # posée par `set_promotion`
 
 
-@router.delete("/products/{id}/promotion", status_code=204, dependencies=[Depends(require_writer)],
+@router.delete("/products/{id}/promotion", status_code=204, dependencies=[Depends(require_writer), Depends(bearer)],
                responses=WRITE_REFUSALS, description="Retire la remise ; sans effet (204) s'il n'y en avait pas.")
 async def remove_promotion(
     id: str, repo: Promotions, x_user_role: UserRole = None, x_user_id: UserId = None,

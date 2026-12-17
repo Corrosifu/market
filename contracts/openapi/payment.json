@@ -52,6 +52,7 @@
     "/v1/payments": {
       "post": {
         "summary": "Capture",
+        "description": "Route interne, appelée par order sur le réseau compose : le gateway la refuse (404) et le service ne lit aucune identité, donc aucun schéma de sécurité n'est déclaré.",
         "operationId": "capture_v1_payments_post",
         "parameters": [
           {

@@ -19,7 +19,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = Settings.model_validate({})
     engine = create_engine(settings)
     instrument_engine(engine, tracer_provider=app.state.market_telemetry_provider)
-    repository = PostgresDelivery(engine)
+    repository = PostgresDelivery(engine, settings.hub_reopen_ratio)
     service = DeliveryService(
         repository,
         shipment_delay_minutes=settings.shipment_delay_minutes,

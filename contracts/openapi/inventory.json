@@ -52,6 +52,7 @@
     "/v1/reservations": {
       "post": {
         "summary": "Reserve",
+        "description": "Route interne, appelée par order sur le réseau compose : le gateway la refuse (404) et le service ne lit aucune identité, donc aucun schéma de sécurité n'est déclaré.",
         "operationId": "reserve_v1_reservations_post",
         "requestBody": {
           "content": {
@@ -93,6 +94,7 @@
     "/v1/reservations/{order_id}/confirm": {
       "post": {
         "summary": "Confirm",
+        "description": "Route interne, appelée par order sur le réseau compose : le gateway la refuse (404) et le service ne lit aucune identité, donc aucun schéma de sécurité n'est déclaré.",
         "operationId": "confirm_v1_reservations__order_id__confirm_post",
         "parameters": [
           {
@@ -131,6 +133,7 @@
     "/v1/reservations/{order_id}/release": {
       "post": {
         "summary": "Release",
+        "description": "Route interne, appelée par order sur le réseau compose : le gateway la refuse (404) et le service ne lit aucune identité, donc aucun schéma de sécurité n'est déclaré.",
         "operationId": "release_v1_reservations__order_id__release_post",
         "parameters": [
           {
@@ -167,6 +170,11 @@
       "get": {
         "summary": "List Stock",
         "operationId": "list_stock_v1_inventory_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -280,6 +288,11 @@
       "get": {
         "summary": "Stock",
         "operationId": "stock_v1_inventory__sku__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "sku",
@@ -361,6 +374,11 @@
       "put": {
         "summary": "Put Stock",
         "operationId": "put_stock_v1_inventory__sku__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "sku",
@@ -449,6 +467,11 @@
       "delete": {
         "summary": "Delete Stock",
         "operationId": "delete_stock_v1_inventory__sku__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "sku",
@@ -765,6 +788,13 @@
           "type"
         ],
         "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "description": "Jeton JWT RS256. Il est vérifié par le gateway (auth_request vers le service auth) ; le service ne lit que X-User-Id et X-User-Role posés par le gateway et applique lui-même ses règles de rôle.",
+        "scheme": "bearer"
       }
     }
   }

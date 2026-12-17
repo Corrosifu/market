@@ -52,6 +52,7 @@
     "/v1/shipments": {
       "post": {
         "summary": "Create",
+        "description": "Route interne, appelée par order sur le réseau compose : le gateway la refuse (404) et le service ne lit aucune identité, donc aucun schéma de sécurité n'est déclaré.",
         "operationId": "create_v1_shipments_post",
         "requestBody": {
           "content": {
@@ -98,6 +99,11 @@
       "get": {
         "summary": "Shipments",
         "operationId": "shipments_v1_orders__order_id__shipments_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "order_id",
@@ -183,6 +189,11 @@
       "get": {
         "summary": "Delays",
         "operationId": "delays_v1_shipments_delays_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "threshold_minutes",
@@ -270,6 +281,11 @@
       "get": {
         "summary": "Shipments By Orders",
         "operationId": "shipments_by_orders_v1_shipments_by_orders_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "order_ids",
@@ -350,6 +366,11 @@
       "get": {
         "summary": "Detail",
         "operationId": "detail_v1_shipments__shipment_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "shipment_id",
@@ -431,6 +452,11 @@
       "post": {
         "summary": "Event",
         "operationId": "event_v1_shipments__shipment_id__events_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "shipment_id",
@@ -525,6 +551,11 @@
       "post": {
         "summary": "Assign Preferred",
         "operationId": "assign_preferred_v1_hubs_assign_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "x-user-id",
@@ -609,6 +640,11 @@
       "get": {
         "summary": "Hubs",
         "operationId": "hubs_v1_hubs_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "x-user-id",
@@ -677,6 +713,11 @@
       "get": {
         "summary": "Hub",
         "operationId": "hub_v1_hubs__hub_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "hub_id",
@@ -758,6 +799,11 @@
       "post": {
         "summary": "Assign",
         "operationId": "assign_v1_hubs__hub_id__assign_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "hub_id",
@@ -1463,6 +1509,13 @@
           "type"
         ],
         "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "description": "Jeton JWT RS256. Il est vérifié par le gateway (auth_request vers le service auth) ; le service ne lit que X-User-Id et X-User-Role posés par le gateway et applique lui-même ses règles de rôle.",
+        "scheme": "bearer"
       }
     }
   }

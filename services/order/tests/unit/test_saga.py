@@ -16,6 +16,7 @@ from market_order.domain.models import (
     BodyMismatch,
     CatalogUnavailable,
     Conflict,
+    InvalidOrder,
     Line,
     PaymentOutcome,
     Reason,
@@ -123,9 +124,10 @@ class EmptyCatalog:
 EMPTY_CATALOG = EmptyCatalog()
 
 
-def service(*outcomes, catalog=EMPTY_CATALOG):
+def service(*outcomes, catalog=EMPTY_CATALOG, stub_price_allowed=True):
     database, inventory, payment = MemoryOrders(), Inventory(), Payment(*outcomes)
-    return (OrderService(database, inventory, payment, Decimal("10.00"), 60, catalog=catalog),
+    return (OrderService(database, inventory, payment, Decimal("10.00"), 60, catalog=catalog,
+                         stub_price_allowed=stub_price_allowed),
             database, inventory, payment)
 
 
@@ -133,7 +135,7 @@ LINES = (Line("sku", 2),)
 
 
 @pytest.mark.anyio
-async def test_order_records_catalog_price_and_fixed_price_for_unquoted_sku():
+async def test_local_environment_prices_unquoted_sku_at_the_stub_price():
     catalog = AsyncMock(spec=Catalog)
     catalog.prices.return_value = {"a": Decimal("7.25")}
     app, database, _, _ = service(PaymentOutcome.CAPTURED, catalog=catalog)
@@ -147,6 +149,38 @@ async def test_order_records_catalog_price_and_fixed_price_for_unquoted_sku():
         "a": Decimal("7.25"), "unknown": Decimal("10.00"),
     }
     catalog.prices.assert_awaited_once_with(("a", "unknown"))
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("lines", [
+    (Line("unknown", 1),),
+    (Line("a", 2), Line("unknown", 1)),
+])
+async def test_outside_local_an_sku_missing_from_the_catalog_refuses_the_whole_order(lines):
+    catalog = AsyncMock(spec=Catalog)
+    catalog.prices.return_value = {"a": Decimal("7.25")}
+    app, database, inventory, payment = service(PaymentOutcome.CAPTURED, catalog=catalog, stub_price_allowed=False)
+
+    with pytest.raises(InvalidOrder, match="unknown"):
+        await app.create("client", "key", lines, False)
+
+    assert not database.sagas, "aucune commande ni saga n'est enregistrée"
+    assert not inventory.calls, "aucun stock n'est réservé"
+    assert not payment.calls, "aucun paiement n'est demandé"
+
+
+@pytest.mark.anyio
+async def test_outside_local_every_quoted_sku_is_priced_by_the_catalog_only():
+    catalog = AsyncMock(spec=Catalog)
+    catalog.prices.return_value = {"a": Decimal("7.25"), "b": Decimal("1.10")}
+    app, database, _, _ = service(PaymentOutcome.CAPTURED, catalog=catalog, stub_price_allowed=False)
+
+    result = await app.create("client", "key", (Line("a", 2), Line("b", 1)), False)
+
+    assert result.code == 201
+    order, = database.sagas.values()
+    assert order.total == Decimal("15.60")
+    assert {line.sku: line.unit_price_gbp for line in order.lines} == {"a": Decimal("7.25"), "b": Decimal("1.10")}
 
 
 @pytest.mark.anyio
@@ -240,7 +274,7 @@ async def test_unknown_payment_outcome_keeps_order_pending_until_recovery():
     async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
         dependency = Dependency("payment", "http://payment", 0.01, http, config, clock=lambda: clock[0])
         app = OrderService(database, inventory, HttpPayment(dependency, "local"), Decimal("10.00"), 60,
-                           catalog=EMPTY_CATALOG)
+                           catalog=EMPTY_CATALOG, stub_price_allowed=True)
         result = await app.create("client", "key", LINES, False)
         assert result.code == 503 and result.body["status"] == "PENDING"
         assert inventory.calls == ["reserve"] and database.outbox == []
@@ -380,7 +414,8 @@ def shipping_service(delivery, *, seller_present=True):
     database = MemoryOrders()
     inventory = SellerInventory() if seller_present else Inventory()
     payment = Payment(PaymentOutcome.CAPTURED)
-    return (OrderService(database, inventory, payment, Decimal("10.00"), 60, delivery=delivery, catalog=EMPTY_CATALOG),
+    return (OrderService(database, inventory, payment, Decimal("10.00"), 60, delivery=delivery,
+                         catalog=EMPTY_CATALOG, stub_price_allowed=True),
             database, inventory, payment)
 
 
@@ -414,7 +449,7 @@ async def test_shipments_step_creates_one_call_per_order_with_seller_per_line():
     async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
         app = OrderService(database, HttpInventory(Dependency("inventory", "http://inventory", 1, http, config)),
                            payment, Decimal("10.00"), 60,
-                           catalog=EMPTY_CATALOG,
+                           catalog=EMPTY_CATALOG, stub_price_allowed=True,
                            delivery=HttpDelivery(Dependency("delivery", config.delivery_url, 1, http, config)))
         result = await app.create("customer-a", "key", lines, False)
         assert result.code == 201 and result.body["status"] == "CONFIRMED"
@@ -555,7 +590,7 @@ async def test_duplicate_shipment_ids_cannot_confirm_a_multi_seller_order():
     async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
         database, inventory, payment = MemoryOrders(), DistinctInventory(), Payment(PaymentOutcome.CAPTURED)
         app = OrderService(database, inventory, payment, Decimal("10.00"), 60,
-                           catalog=EMPTY_CATALOG,
+                           catalog=EMPTY_CATALOG, stub_price_allowed=True,
                            delivery=HttpDelivery(Dependency("delivery", "http://delivery", 1, http, config)))
         result = await app.create("customer", "key", (Line("a", 1), Line("b", 1)), False)
     assert result.code == 503 and result.body["status"] == "PENDING"

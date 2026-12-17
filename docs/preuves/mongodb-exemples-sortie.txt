@@ -1,0 +1,6 @@
+ACCEPTÉ {"_id": "b-1", "title": "Les Misérables", "category": "books", "seller_id": "s-1", "attributes": {"author": "Victor Hugo", "isbn": "9782070409189"}, "created_at": "2026-11-15 12:00:00+00:00", "status": "active"}
+ACCEPTÉ {"_id": "e-1", "title": "Casque audio", "category": "electronics", "seller_id": "s-1", "attributes": {"brand": "Acme", "warranty_months": 24}, "created_at": "2026-11-15 12:00:00+00:00", "status": "active"}
+REJETÉ isbn invalide -> ProductRejected
+REJETÉ garantie de mauvais type -> ProductRejected
+REJETÉ attribut inconnu -> ProductRejected
+documents en base : 2

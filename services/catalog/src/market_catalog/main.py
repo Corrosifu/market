@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -80,4 +81,20 @@ def create_app(settings: CatalogSettings | None = None, *,
     app.include_router(health_router({"mongo": mongo_ready}))
     app.include_router(rest.router)
     app.include_router(graphql_router())
+    _declare_optional_graphql_security(app)
     return app
+
+
+def _declare_optional_graphql_security(app: FastAPI) -> None:
+    """Les requêtes GraphQL restent publiques, les mutations exigent un rôle : la sécurité y est facultative.
+
+    `{}` signifie « sans jeton » dans l'OpenAPI. Le schéma `HTTPBearer` est déjà déclaré par les routes REST protégées.
+    """
+    default_openapi = app.openapi
+
+    def openapi_with_graphql_security() -> dict[str, Any]:
+        schema = default_openapi()
+        schema["paths"]["/v1/catalog/graphql"]["post"]["security"] = [{}, {"HTTPBearer": []}]
+        return schema
+
+    app.openapi = openapi_with_graphql_security  # type: ignore[method-assign]

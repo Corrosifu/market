@@ -5,6 +5,7 @@ from typing import Annotated, Any, Literal, cast
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
+from fastapi.security import HTTPBearer
 from market_common.roles import CUSTOMERS, INTERNAL_READERS, ORDER_CREATORS, SERVICE_ACCOUNTS
 from market_order.application.best_sellers import best_sellers as rank_best_sellers
 from market_order.application.order_titles import with_titles
@@ -129,12 +130,20 @@ class OrderRoute(APIRoute):
         return authorize_then_parse
 
 
+# Déclare `securitySchemes` et `security` dans l'OpenAPI ; ne refuse jamais lui-même (`auto_error=False`) :
+# le jeton est vérifié par le gateway, les rôles par les gardes de ce module.
+bearer = HTTPBearer(auto_error=False, description=(
+    "Jeton JWT RS256. Il est vérifié par le gateway (auth_request vers le service auth) ; le service ne lit que "
+    "X-User-Id et X-User-Role posés par le gateway et applique lui-même ses règles de rôle."
+))
+
 router = APIRouter(prefix="/v1/orders", tags=["orders"], route_class=OrderRoute)
 
 
 @router.post(
     "",
     status_code=201,
+    dependencies=[Depends(bearer)],
     response_model=OrderReply,
     responses={
         400: {"description": "Clé requise"},
@@ -186,6 +195,7 @@ def read_scope(
 
 @router.get(
     "",
+    dependencies=[Depends(bearer)],
     response_model=OrderPage,
     responses={401: {"description": "Identité requise"}, 403: {"description": "Rôle insuffisant"}},
 )
@@ -212,7 +222,7 @@ def require_internal_reader(
 
 @router.get(
     "/summary",
-    dependencies=[Depends(require_internal_reader)],
+    dependencies=[Depends(require_internal_reader), Depends(bearer)],
     response_model=OrderSummary,
     responses={401: {"description": "Identité requise"}, 403: {"description": "Rôle insuffisant"}},
 )
@@ -242,6 +252,7 @@ async def best_sellers(
 
 @router.get(
     "/{order_id}",
+    dependencies=[Depends(bearer)],
     response_model=OrderView,
     responses={
         401: {"description": "Identité requise"},

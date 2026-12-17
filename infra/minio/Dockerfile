@@ -13,6 +13,7 @@ RUN apk upgrade --no-cache
 COPY --from=build /out/minio /out/mc /usr/local/bin/
 COPY --chmod=755 infra/minio/entrypoint.sh /usr/local/bin/start-minio
 COPY infra/minio/lakehouse-policy.json /etc/minio/lakehouse-policy.json
+COPY infra/minio/policies/ /etc/minio/policies/
 RUN addgroup -S -g 10001 minio && adduser -S -u 10001 -G minio minio && mkdir /data && chown minio:minio /data
 USER minio
 EXPOSE 9000 9001

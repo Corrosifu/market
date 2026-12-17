@@ -1,0 +1,70 @@
+== AVANT 2026-12-17T10:02:06
+10:02:07|OPEN|0/300|alertes=0
+0|19285.714285714286|2026-12-15 06:00:48.590024+00
+10:02:08|OPEN|0/300|alertes=0
+== COMMANDE hub-burst 2026-12-17T10:02:12
+10:02:12|OPEN|0/300|alertes=0
+10:02:16|OPEN|0/300|alertes=0
+ Container market-simulator-run-5bd077613e4b Creating 
+ Container market-simulator-run-5bd077613e4b Created 
+{"timestamp": "2026-12-17T09:02:15.428+00:00", "level": "INFO", "service": "simulator", "logger": "__main__", "message": "début de simulation ; mode=hub-burst", "trace_id": null}
+{"timestamp": "2026-12-17T09:02:15.985+00:00", "level": "WARNING", "service": "simulator", "logger": "market_simulator.kafka", "message": "GETPID [rdkafka#producer-1] [thrd:main]: Failed to acquire idempotence PID from broker kafka:9092/1: Broker: Coordinator load in progress: retrying", "trace_id": null}
+{"published": 285, "duplicates": 0, "ignored": 0}
+commande terminée en 6 s
+10:02:20|OPEN|0/300|alertes=0
+10:02:24|OPEN|0/300|alertes=0
+10:02:27|SATURATED|0/300|alertes=1
+10:02:31|SATURATED|0/300|alertes=1
+10:02:35|SATURATED|0/300|alertes=1
+10:02:39|SATURATED|0/300|alertes=1
+10:02:42|SATURATED|0/300|alertes=1
+10:02:46|SATURATED|0/300|alertes=1
+10:02:50|SATURATED|0/300|alertes=1
+10:02:54|SATURATED|0/300|alertes=1
+10:02:57|SATURATED|0/300|alertes=1
+10:03:01|SATURATED|0/300|alertes=1
+10:03:05|SATURATED|0/300|alertes=1
+10:03:08|SATURATED|0/300|alertes=1
+10:03:12|SATURATED|0/300|alertes=1
+10:03:16|SATURATED|0/300|alertes=1
+10:03:20|SATURATED|0/300|alertes=1
+10:03:23|SATURATED|0/300|alertes=1
+10:03:27|SATURATED|0/300|alertes=1
+10:03:31|SATURATED|0/300|alertes=1
+10:03:34|SATURATED|0/300|alertes=1
+10:03:38|SATURATED|0/300|alertes=1
+10:03:42|SATURATED|0/300|alertes=1
+10:03:45|SATURATED|0/300|alertes=1
+10:03:49|SATURATED|0/300|alertes=1
+10:03:53|SATURATED|0/300|alertes=1
+10:03:56|SATURATED|0/300|alertes=1
+10:04:00|SATURATED|0/300|alertes=1
+10:04:04|SATURATED|0/300|alertes=1
+10:04:07|SATURATED|0/300|alertes=1
+10:04:11|SATURATED|0/300|alertes=1
+10:04:15|SATURATED|0/300|alertes=1
+10:04:18|SATURATED|0/300|alertes=1
+10:04:22|SATURATED|0/300|alertes=1
+10:04:26|SATURATED|0/300|alertes=1
+10:04:29|SATURATED|0/300|alertes=1
+10:04:33|SATURATED|0/300|alertes=1
+10:04:37|SATURATED|0/300|alertes=1
+10:04:40|SATURATED|0/300|alertes=1
+10:04:44|SATURATED|0/300|alertes=1
+10:04:48|SATURATED|0/300|alertes=1
+10:04:52|SATURATED|0/300|alertes=1
+10:04:55|SATURATED|0/300|alertes=1
+10:04:59|SATURATED|0/300|alertes=1
+10:05:03|SATURATED|0/300|alertes=1
+10:05:06|SATURATED|0/300|alertes=1
+10:05:10|SATURATED|0/300|alertes=1
+10:05:14|SATURATED|0/300|alertes=1
+10:05:17|SATURATED|0/300|alertes=1
+10:05:21|SATURATED|0/300|alertes=1
+10:05:24|SATURATED|0/300|alertes=1
+10:05:28|SATURATED|0/300|alertes=1
+10:05:32|SATURATED|0/300|alertes=1
+10:05:36|SATURATED|0/300|alertes=1
+10:05:39|SATURATED|0/300|alertes=1
+10:05:43|OPEN|0/300|alertes=1
+10:05:47|OPEN|0/300|alertes=1

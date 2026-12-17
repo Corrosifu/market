@@ -1,0 +1,14 @@
+== Alertes enregistrées (delivery.processed_alerts, hub HUB-LOC-3)
+95efdc71-3f36-50b3-9706-a4463f7d700c|HUB-LOC-3|2026-12-17 09:02:26.541198+00
+event_id hub_id processed_at 
+== Hub après rafale
+HUB-LOC-3|0|300|SATURATED|2026-12-17 09:02:26.541198+00
+HUB_SYN_01|0|300|SATURATED|2026-12-14 13:56:20.549739+00
+== Fenêtres Spark HUB-LOC-3
+HUB-LOC-3|285|300|t|2026-12-17 09:00:00+00|2026-12-17 09:05:00+00
+== Expéditions révisées pour ce hub
+0
+== Progression du flux
+0|20357.1|2026-12-17 09:02:27.141252+00
+0|19285.7|2026-12-15 06:00:48.590024+00
+0|14210.5|2026-12-15 05:53:53.370258+00

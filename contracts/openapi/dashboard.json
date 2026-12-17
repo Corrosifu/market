@@ -56,6 +56,11 @@
         ],
         "summary": "Overview",
         "operationId": "overview_v1_dashboard_overview_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "x-user-id",
@@ -151,6 +156,11 @@
         ],
         "summary": "Orders",
         "operationId": "orders_v1_dashboard_orders_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -270,6 +280,11 @@
         ],
         "summary": "Hubs",
         "operationId": "hubs_v1_dashboard_hubs_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "x-user-id",
@@ -365,6 +380,11 @@
         ],
         "summary": "Delays",
         "operationId": "delays_v1_dashboard_shipments_delays_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "x-user-id",
@@ -460,6 +480,11 @@
         ],
         "summary": "Stock",
         "operationId": "stock_v1_dashboard_stock_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "x-user-id",
@@ -555,6 +580,11 @@
         ],
         "summary": "Services",
         "operationId": "services_v1_dashboard_services_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "x-user-id",
@@ -641,6 +671,11 @@
         "summary": "Metrics",
         "description": "Indicateurs de performance lus dans Prometheus ; `available` est faux sans le profil d'observabilité.",
         "operationId": "metrics_v1_dashboard_metrics_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "window",
@@ -737,6 +772,11 @@
         ],
         "summary": "Access",
         "operationId": "access_v1_dashboard_access_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "x-user-id",
@@ -822,6 +862,11 @@
         ],
         "summary": "Stream",
         "operationId": "stream_v1_dashboard_stream_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "once",
@@ -2041,6 +2086,13 @@
           "type"
         ],
         "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "description": "Jeton JWT RS256. Il est vérifié par le gateway (auth_request vers le service auth) ; le service ne lit que X-User-Id et X-User-Role posés par le gateway et applique lui-même ses règles de rôle.",
+        "scheme": "bearer"
       }
     }
   }

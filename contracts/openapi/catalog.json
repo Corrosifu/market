@@ -281,6 +281,11 @@
         ],
         "summary": "Post Product",
         "operationId": "post_product_v1_catalog_products_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "x-user-role",
@@ -475,6 +480,11 @@
         ],
         "summary": "Patch Product",
         "operationId": "patch_product_v1_catalog_products__id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -594,6 +604,11 @@
         ],
         "summary": "Remove Product",
         "operationId": "remove_product_v1_catalog_products__id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -712,6 +727,11 @@
         "summary": "Get Prices",
         "description": "Lecture interne des offres GBP, y compris celles des produits archivés.",
         "operationId": "get_prices_v1_catalog_prices_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "skus",
@@ -816,6 +836,11 @@
         ],
         "summary": "Archive Product",
         "operationId": "archive_product_v1_catalog_products__id__archive_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -930,6 +955,11 @@
         ],
         "summary": "Restore Product",
         "operationId": "restore_product_v1_catalog_products__id__restore_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -1055,6 +1085,11 @@
         "summary": "Put Promotion",
         "description": "Pose ou remplace la remise de l'offre GBP. Une seule remise par offre, sans cumul.",
         "operationId": "put_promotion_v1_catalog_products__id__promotion_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -1185,6 +1220,11 @@
         "summary": "Remove Promotion",
         "description": "Retire la remise ; sans effet (204) s'il n'y en avait pas.",
         "operationId": "remove_promotion_v1_catalog_products__id__promotion_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -1291,7 +1331,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {},
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     }
   },
@@ -1964,6 +2010,13 @@
           "type"
         ],
         "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "description": "Jeton JWT RS256. Il est vérifié par le gateway (auth_request vers le service auth) ; le service ne lit que X-User-Id et X-User-Role posés par le gateway et applique lui-même ses règles de rôle.",
+        "scheme": "bearer"
       }
     }
   }

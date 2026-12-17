@@ -11,6 +11,38 @@ if [ "${ENVIRONMENT:-local}" != local ] && [ "$MINIO_SERVICE_PASSWORD" = change-
     exit 1
 fi
 
+# Comptes par rôle (moindre privilège) : facultatifs. Aucune variable définie, aucun compte créé.
+# Un identifiant sans mot de passe (ou l'inverse), un doublon ou un mot de passe d'exemple hors local arrêtent le démarrage.
+seen_users=" $MINIO_ROOT_USER $MINIO_SERVICE_USER "
+seen_passwords=" $MINIO_ROOT_PASSWORD $MINIO_SERVICE_PASSWORD "
+check_role() {
+    role=$1 role_user=$2 role_password=$3
+    [ -z "$role_user" ] && [ -z "$role_password" ] && return 0
+    if [ -z "$role_user" ] || [ -z "$role_password" ]; then
+        printf '%s\n' "Le compte MinIO « $role » exige un identifiant et un mot de passe." >&2
+        exit 1
+    fi
+    case "$seen_users" in *" $role_user "*)
+        printf '%s\n' "Le compte MinIO « $role » doit avoir un identifiant distinct des autres comptes." >&2
+        exit 1 ;;
+    esac
+    case "$seen_passwords" in *" $role_password "*)
+        printf '%s\n' "Le compte MinIO « $role » doit avoir un mot de passe distinct des autres comptes." >&2
+        exit 1 ;;
+    esac
+    if [ "${ENVIRONMENT:-local}" != local ]; then
+        case "$role_password" in change-me-*)
+            printf '%s\n' "Définissez un mot de passe pour le compte MinIO « $role » hors environnement local." >&2
+            exit 1 ;;
+        esac
+    fi
+    seen_users="$seen_users$role_user "
+    seen_passwords="$seen_passwords$role_password "
+}
+check_role ingestion "${MINIO_INGEST_USER:-}" "${MINIO_INGEST_PASSWORD:-}"
+check_role traitement "${MINIO_PROCESS_USER:-}" "${MINIO_PROCESS_PASSWORD:-}"
+check_role consultation "${MINIO_READ_USER:-}" "${MINIO_READ_PASSWORD:-}"
+
 ready=/tmp/market-minio-ready
 rm -f "$ready"
 config_dir=$(mktemp -d)
@@ -57,6 +89,22 @@ if ! admin_mc admin user info bootstrap "$MINIO_SERVICE_USER" | grep -Eq 'Policy
     printf '%s\n' "La politique du compte de service MinIO n'est pas attachée." >&2
     exit 1
 fi
+
+# Un compte par rôle, une politique par compte (infra/minio/policies/). Même démarche que le compte de service.
+provision_role() {
+    policy=$1 role_user=$2 role_password=$3
+    [ -z "$role_user" ] && return 0
+    admin_mc admin policy create bootstrap "market-$policy" "/etc/minio/policies/$policy.json"
+    admin_mc admin user add bootstrap "$role_user" "$role_password"
+    admin_mc admin policy attach bootstrap "market-$policy" --user "$role_user" || true
+    if ! admin_mc admin user info bootstrap "$role_user" | grep -Eq "PolicyName:[[:space:]]*.*market-$policy"; then
+        printf '%s\n' "La politique du compte MinIO « $policy » n'est pas attachée." >&2
+        exit 1
+    fi
+}
+provision_role ingestion "${MINIO_INGEST_USER:-}" "${MINIO_INGEST_PASSWORD:-}"
+provision_role traitement "${MINIO_PROCESS_USER:-}" "${MINIO_PROCESS_PASSWORD:-}"
+provision_role consultation "${MINIO_READ_USER:-}" "${MINIO_READ_PASSWORD:-}"
 
 rm -rf "$config_dir"
 touch "$ready"
