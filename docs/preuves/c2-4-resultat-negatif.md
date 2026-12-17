@@ -1,4 +1,4 @@
-# C2.4 : l'incrémental n'apporte pas le gain espéré (résultat négatif assumé)
+# L'incrémental n'apporte pas le gain espéré (résultat négatif assumé)
 
 Mesures déjà relevées sur le lac (durée totale d'un passage du pipeline batch) : A 233,5 s, B 298,4 s, C 324,5 s, D 304,5 s. Le second passage (incrémental) n'est donc **pas plus rapide** que le premier ; il est plus lent. À présenter comme résultat négatif, pas comme gain. Les mesures restent à répéter au moins 3 fois avant d'annoncer une médiane (non refaites ici : la pile de démonstration ne doit pas être perturbée).
 

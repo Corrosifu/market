@@ -1,4 +1,4 @@
-# Mesures de performance (C2.4)
+# Mesures de performance
 
 Mesures du 2026-12-15 sur un poste de développement (Windows 11, Docker Desktop, 16 processeurs logiques), pile complète en deux instances par service applicatif, une seule instance de PostgreSQL, MongoDB, Kafka et Spark. Le poste servait aussi à d'autres travaux pendant l'essai : les valeurs donnent un ordre de grandeur, pas une capacité garantie. Chaque mesure vient d'une seule exécution ; elle n'est pas répétée.
 

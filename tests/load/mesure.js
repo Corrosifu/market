@@ -2,7 +2,7 @@ import { check, fail } from 'k6';
 import exec from 'k6/execution';
 import http from 'k6/http';
 
-// Mesure de débit et de latence par la passerelle (C2.4). Trois scénarios qui se suivent,
+// Mesure de débit et de latence par la passerelle. Trois scénarios qui se suivent,
 // pour que l'un ne perturbe pas la mesure du suivant. Hypothèses de charge : voir
 // docs/performance/mesures.md. Les commandes consomment du stock : pile d'essai seulement.
 const baseUrl = (__ENV.K6_BASE_URL || 'http://gateway').replace(/\/+$/, '');
