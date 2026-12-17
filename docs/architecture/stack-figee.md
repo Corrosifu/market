@@ -9,7 +9,7 @@ Ce fichier résume les choix retenus ; les alternatives étudiées et leurs cons
 | Transactionnel | PostgreSQL, un schéma et un rôle par service, SQLAlchemy 2 async, Alembic | [ADR 0020](../adr/0020-postgresql.md) |
 | NoSQL | MongoDB, JSON Schema par catégorie | [ADR 0021](../adr/0021-mongodb.md) |
 | Lakehouse | MinIO + Delta Lake + Hive Metastore, quatre zones | SeaweedFS ou Garage |
-| Bus | Kafka KRaft, un broker | — |
+| Bus | Kafka KRaft, 3 brokers (réplication 3) | — |
 | Streaming | Spark Structured Streaming (`foreachBatch`, upsert idempotent) | — |
 | Gateway | NGINX avec `auth_request` et hébergement du build Vite | Traefik |
 | Authentification | service auth, JWT RS256, JWKS | Keycloak |
@@ -30,7 +30,7 @@ Les photos du catalogue sont chargées dans le compartiment MinIO `product-image
 
 ## Haute disponibilité : ce qui est démontré et ce qui ne l'est pas
 - Démontré : deux instances de chacun des six services applicatifs, la gateway répartit les requêtes et le site répond quand une instance est arrêtée (`make ha-check`, [ADR 0018](../adr/0018-haute-disponibilite.md)).
-- Instance unique, assumée : PostgreSQL, MongoDB, Kafka (un broker), MinIO, NGINX, Spark, Hive Metastore, Prometheus, Grafana, et une seule machine.
+- Instance unique, assumée : PostgreSQL, MongoDB, MinIO, NGINX, Spark, Hive Metastore, Prometheus, Grafana, et une seule machine.
 - Non démontré : une commande complète pendant l'arrêt d'une instance ; la perte d'un composant d'infrastructure.
 - Cible de production décrite, non réalisée : trois brokers Kafka, réplique PostgreSQL avec bascule, ensemble de réplication MongoDB, MinIO distribué, Kubernetes.
 

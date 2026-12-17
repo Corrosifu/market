@@ -49,7 +49,7 @@ Dans **Vue d’ensemble**, montrer l’alerte de saturation (mesuré le 15 déce
 docker stop market-catalog-1
 ```
 
-Relancer aussitôt après la démonstration (`docker start market-catalog-1`). À dire : la gateway répartit et contourne l’instance arrêtée ; les bases et Kafka restent en instance unique sur ce poste, la cible de production est décrite dans l’ADR 0018.
+Relancer aussitôt après la démonstration (`docker start market-catalog-1`). À dire : la gateway répartit et contourne l’instance arrêtée ; les bases restent en instance unique sur ce poste, la cible de production est décrite dans l’ADR 0018. Kafka tourne en trois brokers : pour le montrer, `docker stop market-kafka-1` (le broker qui dirige la partition), puis la rafale ou le trafic de démonstration continuent de passer ; `docker start market-kafka-1` ensuite. Les trois brokers partagent la même machine, ce qu’il faut dire. Preuves : `docs/preuves/kafka-3-brokers.md`.
 
 **3:40 — Supervision.** Ouvrir l’onglet **Observabilité** :
 

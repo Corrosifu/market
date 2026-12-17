@@ -145,6 +145,6 @@ Passer une commande sur phileas (**Casque sans fil** → panier → **Valider la
 
 ## Clôture et limites assumées
 
-Rappeler ce qui n’est pas démontré : haute disponibilité de l’infrastructure (ADR 0018), une saga complète pendant la panne d’une instance (non testée), un seul broker Kafka. Renvoyer vers `docs/adr/0015-coupes-de-perimetre.md` pour les coupes de périmètre.
+Rappeler ce qui n’est pas démontré : haute disponibilité de l’infrastructure (ADR 0018), une saga complète pendant la panne d’une instance (non testée), les trois brokers Kafka partagent la même machine. Renvoyer vers `docs/adr/0015-coupes-de-perimetre.md` pour les coupes de périmètre.
 
 Après la démonstration : Ctrl+C sur le générateur, relancer tout service arrêté, puis `make seed`.

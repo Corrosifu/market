@@ -22,6 +22,34 @@ x-app-environment: &app-environment
   PYTHONDONTWRITEBYTECODE: "1"
   XDG_CACHE_HOME: /tmp
 
+x-kafka-environment: &kafka-environment
+  CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+  KAFKA_PROCESS_ROLES: broker,controller
+  KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:29092
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+  KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+  KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+  KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093,2@kafka-2:9093,3@kafka-3:9093
+  KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+  KAFKA_MIN_INSYNC_REPLICAS: 2
+  KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+  KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+  KAFKA_LOG_DIRS: /var/lib/kafka/data
+  KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+
+x-kafka-broker: &kafka-broker
+  image: apache/kafka:3.9.0
+  profiles: [core]
+  mem_limit: 1024m
+  healthcheck:
+    test: [CMD, /opt/kafka/bin/kafka-broker-api-versions.sh, --bootstrap-server, "localhost:9092"]
+    interval: 15s
+    timeout: 10s
+    retries: 12
+    start_period: 45s
+
 services:
   postgres:
     image: postgres:16.8-alpine
@@ -65,36 +93,39 @@ services:
       retries: 12
       start_period: 30s
 
+  # Cluster KRaft à 3 nœuds (brokers et contrôleurs), réplication 3, min.insync.replicas 2 : un broker peut tomber.
   kafka:
-    image: apache/kafka:3.9.0
-    profiles: [core]
-    mem_limit: 1536m
+    <<: *kafka-broker
     environment:
-      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      <<: *kafka-environment
       KAFKA_NODE_ID: 1
-      KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:29092
       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
-      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-      KAFKA_LOG_DIRS: /var/lib/kafka/data
-      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
     ports:
       - "127.0.0.1:29092:29092"
     volumes:
       - kafka-data:/var/lib/kafka/data
-    healthcheck:
-      test: [CMD, /opt/kafka/bin/kafka-broker-api-versions.sh, --bootstrap-server, "localhost:9092"]
-      interval: 15s
-      timeout: 10s
-      retries: 12
-      start_period: 45s
+
+  kafka-2:
+    <<: *kafka-broker
+    environment:
+      <<: *kafka-environment
+      KAFKA_NODE_ID: 2
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-2:9092,EXTERNAL://localhost:29093
+    ports:
+      - "127.0.0.1:29093:29093"
+    volumes:
+      - kafka-2-data:/var/lib/kafka/data
+
+  kafka-3:
+    <<: *kafka-broker
+    environment:
+      <<: *kafka-environment
+      KAFKA_NODE_ID: 3
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-3:9092,EXTERNAL://localhost:29094
+    ports:
+      - "127.0.0.1:29094:29094"
+    volumes:
+      - kafka-3-data:/var/lib/kafka/data
 
   auth:
     <<: *app-filesystem
@@ -255,7 +286,7 @@ services:
       POSTGRES_PORT: ${POSTGRES_PORT:-5432}
       POSTGRES_DB: ${POSTGRES_DB:-market}
       DELIVERY_DB_PASSWORD: ${DELIVERY_DB_PASSWORD:?}
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092,kafka-2:9092,kafka-3:9092
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       PROMISE_P50_HOURS: ${PROMISE_P50_HOURS:-73}
       PROMISE_P90_HOURS: ${PROMISE_P90_HOURS:-148}
@@ -299,7 +330,7 @@ services:
       INVENTORY_URL: ${INVENTORY_URL:-http://inventory:8000}
       PAYMENT_URL: ${PAYMENT_URL:-http://payment:8000}
       DELIVERY_URL: ${DELIVERY_URL:-http://delivery:8000}
-      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092,kafka-2:9092,kafka-3:9092}
       PAYMENT_TIMEOUT_SECONDS: ${PAYMENT_TIMEOUT_SECONDS:-1}
       INVENTORY_TIMEOUT_SECONDS: ${INVENTORY_TIMEOUT_SECONDS:-1}
       DELIVERY_TIMEOUT_SECONDS: ${DELIVERY_TIMEOUT_SECONDS:-1}
@@ -410,7 +441,7 @@ services:
       AWS_ACCESS_KEY_ID: ${MINIO_SERVICE_USER:-market-lakehouse}
       AWS_SECRET_ACCESS_KEY: ${MINIO_SERVICE_PASSWORD:-change-me-lakehouse-local}
       S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
-      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092,kafka-2:9092,kafka-3:9092}
       PSEUDONYMIZATION_KEY: ${PSEUDONYMIZATION_KEY:?PSEUDONYMIZATION_KEY est requis}
       HIVE_METASTORE_URI: ${HIVE_METASTORE_URI:-thrift://hive-metastore:9083}
       DEMO_DATA_DIR: /demo
@@ -442,7 +473,8 @@ services:
         required: false
     restart: "on-failure:5"
     environment:
-      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092,kafka-2:9092,kafka-3:9092}
+      KAFKA_TOPIC_REPLICATION_FACTOR: ${KAFKA_TOPIC_REPLICATION_FACTOR:-3}
       POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
       POSTGRES_PORT: ${POSTGRES_PORT:-5432}
       POSTGRES_DB: ${POSTGRES_DB:-market}
@@ -474,7 +506,7 @@ services:
     profiles: [tools]
     mem_limit: 256m
     environment:
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092,kafka-2:9092,kafka-3:9092
     healthcheck:
       test: [CMD, python, -c, "import market_simulator"]
 
@@ -589,7 +621,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     mem_limit: 128m
-    command: [--kafka.server=kafka:9092, --kafka.version=3.9.0]
+    command: [--kafka.server=kafka:9092, --kafka.server=kafka-2:9092, --kafka.server=kafka-3:9092, --kafka.version=3.9.0]
     healthcheck:
       test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:9308/metrics"]
       interval: 10s
@@ -620,6 +652,8 @@ volumes:
   postgres-data:
   mongo-data:
   kafka-data:
+  kafka-2-data:
+  kafka-3-data:
   spark-checkpoints:
   minio-data:
   prometheus-data:

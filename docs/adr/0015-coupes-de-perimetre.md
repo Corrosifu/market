@@ -11,7 +11,7 @@ Le code est gelé le 13 décembre 2026 et le rendu a lieu le 17. Le 11 décembre
 
 La promesse de livraison (S9, [ADR 0014](0014-promesse-de-livraison.md), « Enregistrer la promesse de livraison et la réviser sur saturation ») est acceptée et fusionnée. Elle est livrée en version minimale ; ses coupes sont décrites ci-dessous parce qu'elles obéissent au même raisonnement.
 
-Les limites d'infrastructure déjà connues ne sont pas reprises ici : Kafka à un seul broker (voir l'[ADR 0003](0003-saturation-des-hubs.md)) et MinIO archivé en amont (voir les [ADR 0007](0007-images-produits-minio.md) et [0013](0013-react-et-minio-compile.md)).
+Les limites d'infrastructure déjà connues ne sont pas reprises ici : MinIO archivé en amont (voir les [ADR 0007](0007-images-produits-minio.md) et [0013](0013-react-et-minio-compile.md)).
 
 ### Promotions et meilleures ventes : construites
 

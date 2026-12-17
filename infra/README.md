@@ -1,7 +1,7 @@
 # Pile locale
 
 Copier `.env.example` vers `.env` et y remplacer les valeurs, puis `make up` démarre
-PostgreSQL, MongoDB, Kafka JVM (KRaft à un broker), les services `auth`, `catalog`, `inventory`,
+PostgreSQL, MongoDB, Kafka JVM (KRaft à 3 brokers), les services `auth`, `catalog`, `inventory`,
 `payment` et `order`, et NGINX dans le profil `core`.
 `make down` arrête les conteneurs en conservant les volumes.
 

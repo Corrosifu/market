@@ -1,3 +1,5 @@
+import os
+
 from py4j.protocol import Py4JJavaError  # type: ignore[import-untyped]
 from pyspark.sql import DataFrame, SparkSession
 
@@ -22,9 +24,10 @@ class Kafka:
         admin_classes = jvm.org.apache.kafka.clients.admin
         admin = admin_classes.AdminClient.create(properties)
         try:
+            replication_factor = int(os.environ.get("KAFKA_TOPIC_REPLICATION_FACTOR", "1"))
             topics = jvm.java.util.ArrayList()
             for name in (SHIPMENTS_TOPIC, ALERTS_TOPIC):
-                topics.add(admin_classes.NewTopic(name, 1, 1))
+                topics.add(admin_classes.NewTopic(name, 1, replication_factor))
             results = admin.createTopics(topics).values()
             for name in (SHIPMENTS_TOPIC, ALERTS_TOPIC):
                 try:

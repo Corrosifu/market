@@ -42,6 +42,9 @@ demo-promotions:  ## Applique les remises de démonstration de data/demo/showcas
 ha-check:  ## Démontre la tolérance à la panne d'une instance du catalogue (pile core démarrée)
 	python3 scripts/ops/ha_check.py
 
+kafka-ha-check:  ## Démontre la perte d'un broker Kafka sans perte de message (pile core démarrée)
+	python3 scripts/ops/kafka_ha_check.py
+
 demo-orders: COUNT ?= 40
 demo-orders: override export ENVIRONMENT := local
 demo-orders:  ## Passe des commandes de démonstration via la gateway locale (COUNT)

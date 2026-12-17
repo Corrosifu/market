@@ -1,0 +1,35 @@
+
+== 1. Quorum KRaft : trois votants
+LeaderId:               1
+CurrentVoters:          [{"id": 1, "endpoints": ["CONTROLLER://kafka:9093"]}, {"id": 2, "endpoints": ["CONTROLLER://kafka-2:9093"]}, {"id": 3, "endpoints": ["CONTROLLER://kafka-3:9093"]}]
+CurrentObservers:       []
+
+== 2. Sujets applicatifs : réplication 3, ISR complet
+Topic: hubs.alerts  TopicId: Liic5LpxTGG7TZpj56GnaA  PartitionCount: 1  ReplicationFactor: 3  Configs: min.insync.replicas=2
+  Topic: hubs.alerts  Partition: 0  Leader: 1  Replicas: 2,3,1  Isr: 1,3,2  Elr:   LastKnownElr: 
+Topic: shipments.events  TopicId: 2ZyO3f5QT2O1GdDYeL1RcA  PartitionCount: 1  ReplicationFactor: 3  Configs: min.insync.replicas=2
+  Topic: shipments.events  Partition: 0  Leader: 1  Replicas: 2,3,1  Isr: 1,3,2  Elr:   LastKnownElr: 
+
+== 3. Perte d'un broker : 100 messages avant, arrêt du leader, 100 après, relecture (script make kafka-ha-check)
+broker qui dirige la partition : kafka-2 ; arrêt
+nouvelle direction : broker 3
+messages relus : 200 sur 200
+
+== 4. Limite : deux brokers perdus, les écritures acks=all sont refusées (min.insync.replicas=2), aucune perte silencieuse
+écriture avec 1 broker sur 3 (réponse du broker) :
+NOT_ENOUGH_REPLICAS
+NotEnoughReplicasException
+messages présents après le retour des brokers (le message refusé n'a pas été accepté) : 0
+messages présents après une écriture à 3 brokers : 1
+
+== 5. Chaîne réelle avec un broker arrêté : rafale sur un hub, alerte sur hubs.alerts, hub saturé
+avant : alertes sur hubs.alerts = 1 ; HUB-LOC-1 : OPEN, 142 places sur 300
+broker kafka-2 arrêté
+{"published": 285, "duplicates": 0, "ignored": 0}
+après : alertes sur hubs.alerts = 2 ; HUB-LOC-1 : SATURATED, 142 places sur 300
+
+== 6. Cluster rétabli
+Topic: hubs.alerts  TopicId: Liic5LpxTGG7TZpj56GnaA  PartitionCount: 1  ReplicationFactor: 3  Configs: min.insync.replicas=2
+  Topic: hubs.alerts  Partition: 0  Leader: 1  Replicas: 2,3,1  Isr: 1,3,2  Elr:   LastKnownElr: 
+Topic: shipments.events  TopicId: 2ZyO3f5QT2O1GdDYeL1RcA  PartitionCount: 1  ReplicationFactor: 3  Configs: min.insync.replicas=2
+  Topic: shipments.events  Partition: 0  Leader: 1  Replicas: 2,3,1  Isr: 1,3,2  Elr:   LastKnownElr: 
