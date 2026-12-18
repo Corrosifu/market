@@ -149,7 +149,7 @@ client), `/v1/inventory` (403 pour un client), `/v1/orders/summary` (403 pour un
    S2 de bout en bout). Les tests ci-dessus figent le comportement actuel et disent comment les remplacer.
 2. **Pas de cloisonnement par vendeur dans le catalogue.** Un vendeur peut modifier, archiver, restaurer, supprimer
    le produit d'un autre vendeur, par REST comme par GraphQL, et poser ses promotions. C'est la décision documentée de
-   `docs/adr/0005-modele-de-roles.md` (amendement du 2026-12-11), pas une régression ; le test nouveau la fige.
+   `docs/adr/0005-modele-de-roles.pdf` (amendement du 2026-12-11), pas une régression ; le test nouveau la fige.
 3. **Contrôle de l'identité en blanc.** Le tableau de bord refuse un `X-User-Id` blanc (401) ; les autres services
    n'ont pas ce test et n'ont pas été vérifiés sur ce point. Sans conséquence derrière le gateway, qui pose un
    identifiant issu du jeton.

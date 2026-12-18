@@ -55,7 +55,7 @@ fournis par `market_common`, avec une sonde PostgreSQL pour la préparation.
 
 ## Administration des utilisateurs
 
-Réservée au rôle `admin` (401 sans jeton valide, 403 pour tout autre rôle). Un utilisateur porte un seul rôle ([ADR 0005](../../docs/adr/0005-modele-de-roles.md)).
+Réservée au rôle `admin` (401 sans jeton valide, 403 pour tout autre rôle). Un utilisateur porte un seul rôle ([ADR 0005](../../docs/adr/0005-modele-de-roles.pdf)).
 
 | Route | Effet |
 |---|---|

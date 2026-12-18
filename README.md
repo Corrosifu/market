@@ -154,7 +154,7 @@ Les tests Spark ont besoin de Linux : sous Windows, ils échouent au démarrage 
 
 ## Documentation
 
-- **Décisions d'architecture :** [`docs/adr/`](docs/adr/), une décision par fichier.
+- **Décisions d'architecture :** [`docs/adr/`](docs/adr/), une décision par fichier PDF.
 - **Architecture :** [`docs/architecture/`](docs/architecture/) : lakehouse, dictionnaire de données, observabilité, catalogue de données.
 - **Base de données :** [`docs/database/`](docs/database/) : plans d'exécution avant et après les index.
 - **Exploitation :** [`docs/ops/sauvegarde-restauration.md`](docs/ops/sauvegarde-restauration.md), [`docs/performance/mesures.md`](docs/performance/mesures.md).
@@ -162,7 +162,7 @@ Les tests Spark ont besoin de Linux : sous Windows, ils échouent au démarrage 
 
 ## Limites assumées
 
-- Pile locale sur un seul hôte : les trois brokers Kafka partagent la même machine, et les bases et le stockage objet restent en instance unique ([décision](docs/adr/0018-haute-disponibilite.md)).
+- Pile locale sur un seul hôte : les trois brokers Kafka partagent la même machine, et les bases et le stockage objet restent en instance unique ([décision](docs/adr/0018-haute-disponibilite.pdf)).
 - Pas de TLS ni d'authentification sur les interfaces de supervision ; Jaeger garde les traces en mémoire ; pas de notification externe des alertes.
 - Seuils, fenêtres et paramètres d'alerte (saturation à 90 %, fenêtre de 5 minutes, watermark de 10 minutes, retard d'expédition à 120 minutes, stock critique à 5 unités, alerte de paiement à 10 % d'échecs, pic de commandes à deux fois la moyenne) sont des **hypothèses de travail**, lues de la configuration.
 - Un hub saturé repasse à `OPEN` quand une libération ramène l'occupation sous le ratio de réouverture, ou par `make seed`.

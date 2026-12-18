@@ -42,7 +42,7 @@ L’onglet **Observabilité** de l’espace interne affiche les mêmes mesures s
 
 Les objectifs sont des **hypothèses** de démonstration lues dans la configuration : p95 de 1 s (`OBSERVABILITY_LATENCY_OBJECTIVE_MS`, le seuil de l’alerte de latence), 1 % de réponses 5xx (`OBSERVABILITY_ERROR_OBJECTIVE_PERCENT`) et 1 000 messages de retard (`OBSERVABILITY_KAFKA_LAG_OBJECTIVE`, le seuil de l’alerte Spark). Les autres indicateurs sont suivis sans seuil. Sans le profil `obs`, la réponse indique `available: false` après une seule sonde. Prometheus lit chaque service par son nom Docker : quand un service a deux instances, il en lit une à chaque collecte.
 
-Les règles d’alerte et leurs seuils sont décrits dans la [décision d’observabilité](../adr/0008-observabilite.md).
+Les règles d’alerte et leurs seuils sont décrits dans la [décision d’observabilité](../adr/0008-observabilite.pdf).
 
 ## Journal des refus d'accès
 

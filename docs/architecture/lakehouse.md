@@ -118,4 +118,4 @@ demandée explicitement (`STAGES=catalog`), l'échec rend un code non nul. Les l
 - Hive 3.1.3 appartient à une branche en fin de maintenance. Le catalogue peut
   être omis. [Versions Apache Hive](https://hive.apache.org/general/downloads/)
 
-[Décision d’architecture 0004](../adr/0004-lakehouse-delta.md) · [Guide d’exécution](../../data/README.md)
+[Décision d’architecture 0004](../adr/0004-lakehouse-delta.pdf) · [Guide d’exécution](../../data/README.md)

@@ -65,7 +65,7 @@ l'alerte n'est pas acquittée et Kafka la rejoue ; la saturation du hub, elle, e
 déjà validée. Le détail `GET /v1/shipments/{id}` renvoie `promises` (toutes les
 versions) et `basis_label` ; une expédition importée a `promises: []`.
 Les valeurs sont des **hypothèses** mesurées sur des colis synthétiques, pas un
-engagement tenu. Voir l'[ADR 0014](../../docs/adr/0014-promesse-de-livraison.md).
+engagement tenu. Voir l'[ADR 0014](../../docs/adr/0014-promesse-de-livraison.pdf).
 
 ## État, occupation et reprise
 
@@ -74,7 +74,7 @@ IN_TRANSIT → AT_HUB → OUT_FOR_DELIVERY → DELIVERED`. Une tentative échou�
 `OUT_FOR_DELIVERY → FAILED_ATTEMPT → AT_HUB` ; un retour termine à `RETURNED`
 depuis `OUT_FOR_DELIVERY`. Aucune sortie d'un état terminal n'est acceptée.
 
-Voir [l'ADR des places tenues](../../docs/adr/0002-occupation-des-hubs.md) :
+Voir [l'ADR des places tenues](../../docs/adr/0002-occupation-des-hubs.pdf) :
 une expédition tient une place de l'affectation à l'état terminal ; ce n'est
 pas la présence physique du transporteur. `occupancy_delta` est conservé dans
 l'historique, sans modifier ce compteur. Le premier hub local ouvert et affectable, par
