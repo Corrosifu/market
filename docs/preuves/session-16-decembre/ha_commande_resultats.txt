@@ -1,0 +1,67 @@
+Essai du 2026-12-16 09:52:12
+Offre utilisée: OFFER_SYN_4736274d13a976454fdc
+Instances avant: {
+ "order": "market-order-2=Up 10 hours (healthy) ; market-order-1=Up 17 seconds (healthy)",
+ "inventory": "market-inventory-2=Up 10 hours (healthy) ; market-inventory-1=Up 17 seconds (healthy)",
+ "payment": "market-payment-2=Up 10 hours (healthy) ; market-payment-1=Up 17 seconds (healthy)",
+ "delivery": "market-delivery-2=Up 10 hours (healthy) ; market-delivery-1=Up 17 seconds (healthy)"
+}
+
+### Phase 1 — deux instances de chaque service
+  commande 1: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.22 s
+  commande 2: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.20 s
+  commande 3: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.19 s
+  commande 4: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.20 s
+  commande 5: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.16 s
+  commande 6: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.13 s
+  commande 7: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.14 s
+  commande 8: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.11 s
+  lectures du catalogue: 20/20 HTTP 200
+  stock avant {"sku": "OFFER_SYN_4736274d13a976454fdc", "available": 74, "reserved": 0}
+  stock après {"sku": "OFFER_SYN_4736274d13a976454fdc", "available": 66, "reserved": 0}
+  commandes CONFIRMED: 8/8, incohérences statut POST/relu: 0
+
+Arrêt: market-order-1 market-inventory-1 market-payment-1 market-delivery-1
+Instances pendant: {
+ "order": "market-order-2=Up 10 hours (healthy)",
+ "inventory": "market-inventory-2=Up 10 hours (healthy)",
+ "payment": "market-payment-2=Up 10 hours (healthy)",
+ "delivery": "market-delivery-2=Up 10 hours (healthy)"
+}
+
+### Phase 2 — une instance sur deux arrêtée pour order, inventory, payment, delivery
+  commande 1: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.11 s
+  commande 2: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.10 s
+  commande 3: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.15 s
+  commande 4: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.18 s
+  commande 5: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.22 s
+  commande 6: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.16 s
+  commande 7: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.14 s
+  commande 8: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.17 s
+  lectures du catalogue: 20/20 HTTP 200
+  stock avant {"sku": "OFFER_SYN_4736274d13a976454fdc", "available": 66, "reserved": 0}
+  stock après {"sku": "OFFER_SYN_4736274d13a976454fdc", "available": 58, "reserved": 0}
+  commandes CONFIRMED: 8/8, incohérences statut POST/relu: 0
+
+Redémarrage: market-order-1 market-inventory-1 market-payment-1 market-delivery-1
+Instances saines revenues: True
+Instances après: {
+ "order": "market-order-2=Up 10 hours (healthy) ; market-order-1=Up 7 seconds (healthy)",
+ "inventory": "market-inventory-2=Up 10 hours (healthy) ; market-inventory-1=Up 7 seconds (healthy)",
+ "payment": "market-payment-2=Up 10 hours (healthy) ; market-payment-1=Up 7 seconds (healthy)",
+ "delivery": "market-delivery-2=Up 10 hours (healthy) ; market-delivery-1=Up 6 seconds (healthy)"
+}
+
+### Phase 3 — instances rétablies
+  commande 1: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.24 s
+  commande 2: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.21 s
+  commande 3: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.32 s
+  commande 4: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.33 s
+  commande 5: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.26 s
+  commande 6: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.25 s
+  commande 7: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.23 s
+  commande 8: HTTP 201, statut CONFIRMED, relu CONFIRMED, 0.18 s
+  lectures du catalogue: 20/20 HTTP 200
+  stock avant {"sku": "OFFER_SYN_4736274d13a976454fdc", "available": 58, "reserved": 0}
+  stock après {"sku": "OFFER_SYN_4736274d13a976454fdc", "available": 50, "reserved": 0}
+  commandes CONFIRMED: 8/8, incohérences statut POST/relu: 0

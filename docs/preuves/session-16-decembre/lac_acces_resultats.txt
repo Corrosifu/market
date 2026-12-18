@@ -1,0 +1,8 @@
+| Identité | Lister raw | Lire raw | Écrire raw | Lire consumption | Écrire consumption | Supprimer consumption |
+|---|---|---|---|---|---|---|
+| Compte de service actuel (politique versionnée) | autorisé | autorisé | autorisé | autorisé | autorisé | autorisé |
+| Ingestion (proposition) | autorisé | autorisé | autorisé | REFUSÉ | REFUSÉ | REFUSÉ |
+| Consultation (proposition) | REFUSÉ | REFUSÉ | REFUSÉ | autorisé | REFUSÉ | REFUSÉ |
+
+Lecture anonyme : raw -> HTTP 403 ; consumption -> HTTP 403
+PolicyName: market-lakehouse

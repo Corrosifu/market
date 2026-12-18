@@ -1,0 +1,23 @@
+Offre OFFER_SYN_2e430503307c9d4d789a stock 292 commandes en vol 90
+kill: market-order-1 market-payment-1 à t+1.0 s
+Première tentative: {(201, 'CONFIRMED'): 88, (502, None): 2}
+Rejouées avec la même clé: 2 {(409, None): 2}
+Statuts finals relus: {'CONFIRMED': 88, None: 2}
+Redémarrage: market-order-1 market-payment-1 | sain: True
+Stock 292 -> 202 (réservé 1) ; commandes CONFIRMED 88 ; écart 2
+Identifiants de commande distincts parmi les demandes: 89
+
+=== Réconciliation en base (PostgreSQL), environ une minute après ===
+Commandes de l'offre OFFER_SYN_2e430503307c9d4d789a par statut (toutes dates) :
+  status   | n  |           premiere            |           derniere            
+-----------+----+-------------------------------+-------------------------------
+ CANCELLED |  1 | 2026-12-16 08:53:24.156662+00 | 2026-12-16 08:53:24.156662+00
+ CONFIRMED | 89 | 2026-12-16 08:53:23.714276+00 | 2026-12-16 08:53:33.281198+00
+(2 rows)
+
+Stock de l'offre :
+              sku               | available | reserved | on_hand 
+--------------------------------+-----------+----------+---------
+ OFFER_SYN_2e430503307c9d4d789a |       203 |        0 |     292
+(1 row)
+

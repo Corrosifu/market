@@ -1,0 +1,140 @@
+EMPREINTES={"raw/shipments_events": {"lignes": 382939, "somme_hachages": "4918153801515111600762", "colonnes_metier": ["key", "offset", "partition", "topic", "value"], "colonnes_exclues": ["ingested_at", "kafka_timestamp"]}, "raw/orders_events": {"lignes": 290, "somme_hachages": "-8304899529549303011", "colonnes_metier": ["key", "offset", "partition", "topic", "value"], "colonnes_exclues": ["ingested_at", "kafka_timestamp"]}, "raw/demo_delivery_events": {"absente": "AnalysisException"}, "staging/shipment_events": {"lignes": 375298, "somme_hachages": "6890182455286492356683", "colonnes_metier": ["event_id", "hub_id", "occupancy_delta", "provenance_kind", "shipment_id", "source", "status"], "colonnes_exclues": ["occurred_at"]}, "staging/orders": {"lignes": 246, "somme_hachages": "160309925225814143818", "colonnes_metier": ["customer_pseudo_id", "order_id", "provenance_kind", "source", "total_gbp"], "colonnes_exclues": ["created_at"]}, "staging/order_items": {"lignes": 278, "somme_hachages": "80152787732814436042", "colonnes_metier": ["line_no", "order_id", "product_id", "provenance_kind", "quantity", "seller_id", "sku", "source", "unit_price_gbp"], "colonnes_exclues": []}, "curated/order_lines": {"lignes": 278, "somme_hachages": "-82835622863789275703", "colonnes_metier": ["line_no", "order_id", "provenance_kind", "quantity", "sku", "unit_price_gbp"], "colonnes_exclues": []}, "consumption/hub_daily_stats": {"lignes": 1541, "somme_hachages": "312829116718020498772", "colonnes_metier": ["day", "entered", "exited", "hub_id", "provenance_kind", "shipments"], "colonnes_exclues": []}, "consumption/quality_report": {"lignes": 12, "somme_hachages": "4546858357236322428", "colonnes_metier": ["checked", "dataset", "failed", "rule"], "colonnes_exclues": ["run_at"]}}
+
+--- stderr ---
+26/12/16 09:00:10 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+
+[Stage 0:>                                                          (0 + 1) / 1]
+
+[Stage 0:===========================================================(1 + 0) / 1]
+
+[Stage 2:>                                                         (0 + 2) / 50]
+
+[Stage 2:==>                                                       (2 + 2) / 50]
+
+[Stage 2:====>                                                     (4 + 2) / 50]
+
+[Stage 2:======>                                                   (6 + 2) / 50]
+
+[Stage 2:========>                                                 (7 + 2) / 50]
+
+[Stage 2:=========>                                                (8 + 2) / 50]
+
+[Stage 2:==========>                                               (9 + 2) / 50]
+
+[Stage 2:============>                                            (11 + 2) / 50]
+
+[Stage 2:==============>                                          (13 + 2) / 50]
+
+[Stage 2:===================>                                     (17 + 2) / 50]
+
+[Stage 2:=====================>                                   (19 + 2) / 50]
+
+[Stage 2:==========================>                              (23 + 2) / 50]
+
+[Stage 2:==============================>                          (27 + 2) / 50]
+
+[Stage 2:===================================>                     (31 + 2) / 50]
+
+[Stage 2:=======================================>                 (35 + 2) / 50]
+
+[Stage 2:============================================>            (39 + 2) / 50]
+
+[Stage 2:==============================================>          (41 + 2) / 50]
+
+[Stage 2:===================================================>     (45 + 2) / 50]
+
+[Stage 2:======================================================>  (48 + 2) / 50]
+
+                                                                                
+
+[Stage 7:===============================>                         (28 + 2) / 50]
+
+[Stage 7:==================================================>      (44 + 2) / 50]
+
+                                                                                
+
+[Stage 8:=============================>                             (1 + 1) / 2]
+
+                                                                                
+
+[Stage 13:=================>                                      (16 + 2) / 50]
+
+[Stage 13:======================>                                 (20 + 2) / 50]
+
+[Stage 13:=========================>                              (23 + 3) / 50]
+
+[Stage 13:==============================>                         (27 + 2) / 50]
+
+[Stage 13:===================================>                    (32 + 2) / 50]
+
+[Stage 13:=======================================>                (35 + 2) / 50]
+
+[Stage 13:============================================>           (40 + 2) / 50]
+
+[Stage 13:===================================================>    (46 + 2) / 50]
+
+                                                                                
+
+[Stage 24:=================>                                      (16 + 2) / 50]
+
+[Stage 24:======================>                                 (20 + 2) / 50]
+
+[Stage 24:=============================>                          (26 + 2) / 50]
+
+[Stage 24:====================================>                   (33 + 2) / 50]
+
+[Stage 24:=============================================>          (41 + 2) / 50]
+
+[Stage 24:=====================================================>  (48 + 2) / 50]
+
+                                                                                
+
+[Stage 35:==========================>                             (24 + 2) / 50]
+
+[Stage 35:===================================>                    (32 + 2) / 50]
+
+[Stage 35:===========================================>            (39 + 2) / 50]
+
+[Stage 35:===================================================>    (46 + 2) / 50]
+
+                                                                                
+
+[Stage 46:====================>                                   (18 + 2) / 50]
+
+[Stage 46:=============================>                          (26 + 2) / 50]
+
+[Stage 46:========================================>               (36 + 2) / 50]
+
+[Stage 46:=================================================>      (44 + 2) / 50]
+
+                                                                                
+
+[Stage 57:=============================>                          (26 + 2) / 50]
+
+[Stage 57:========================================>               (36 + 2) / 50]
+
+[Stage 57:===================================================>    (46 + 2) / 50]
+
+                                                                                
+
+[Stage 68:========================>                               (22 + 2) / 50]
+
+[Stage 68:==================================>                     (31 + 2) / 50]
+
+[Stage 68:============================================>           (40 + 2) / 50]
+
+[Stage 68:===================================================>    (46 + 2) / 50]
+
+                                                                                
+
+[Stage 79:=============================>                          (26 + 2) / 50]
+
+[Stage 79:======================================>                 (34 + 2) / 50]
+
+[Stage 79:===============================================>        (42 + 2) / 50]
+
+[Stage 79:======================================================> (49 + 1) / 50]
+
+                                                                                

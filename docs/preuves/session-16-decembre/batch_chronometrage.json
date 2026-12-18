@@ -1,0 +1,122 @@
+[
+ {
+  "scenario": "A",
+  "etape": "raw",
+  "secondes": 38.5,
+  "code": 0
+ },
+ {
+  "scenario": "A",
+  "etape": "staging",
+  "secondes": 76.8,
+  "code": 0
+ },
+ {
+  "scenario": "A",
+  "etape": "curated",
+  "secondes": 52.7,
+  "code": 0
+ },
+ {
+  "scenario": "A",
+  "etape": "consumption",
+  "secondes": 65.5,
+  "code": 0
+ },
+ {
+  "scenario": "A",
+  "etape": "total",
+  "secondes": 233.5,
+  "code": 0
+ },
+ {
+  "scenario": "B",
+  "etape": "raw",
+  "secondes": 48.9,
+  "code": 0
+ },
+ {
+  "scenario": "B",
+  "etape": "staging",
+  "secondes": 144.3,
+  "code": 0
+ },
+ {
+  "scenario": "B",
+  "etape": "curated",
+  "secondes": 49.0,
+  "code": 0
+ },
+ {
+  "scenario": "B",
+  "etape": "consumption",
+  "secondes": 56.1,
+  "code": 0
+ },
+ {
+  "scenario": "B",
+  "etape": "total",
+  "secondes": 298.4,
+  "code": 0
+ },
+ {
+  "scenario": "C",
+  "etape": "raw",
+  "secondes": 117.5,
+  "code": 0
+ },
+ {
+  "scenario": "C",
+  "etape": "staging",
+  "secondes": 114.3,
+  "code": 0
+ },
+ {
+  "scenario": "C",
+  "etape": "curated",
+  "secondes": 42.5,
+  "code": 0
+ },
+ {
+  "scenario": "C",
+  "etape": "consumption",
+  "secondes": 50.2,
+  "code": 0
+ },
+ {
+  "scenario": "C",
+  "etape": "total",
+  "secondes": 324.5,
+  "code": 0
+ },
+ {
+  "scenario": "D",
+  "etape": "raw",
+  "secondes": 105.7,
+  "code": 0
+ },
+ {
+  "scenario": "D",
+  "etape": "staging",
+  "secondes": 95.8,
+  "code": 0
+ },
+ {
+  "scenario": "D",
+  "etape": "curated",
+  "secondes": 54.7,
+  "code": 0
+ },
+ {
+  "scenario": "D",
+  "etape": "consumption",
+  "secondes": 48.4,
+  "code": 0
+ },
+ {
+  "scenario": "D",
+  "etape": "total",
+  "secondes": 304.5,
+  "code": 0
+ }
+]

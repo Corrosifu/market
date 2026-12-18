@@ -1,0 +1,112 @@
+
+--- stderr ---
+26/12/16 09:06:55 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+26/12/16 09:07:00 WARN MetricsConfig: Cannot locate configuration: tried hadoop-metrics2-s3a-file-system.properties,hadoop-metrics2.properties
+26/12/16 09:07:07 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+
+[Stage 0:>                                                          (0 + 1) / 1]
+
+[Stage 2:>                                                         (0 + 2) / 50]
+
+[Stage 2:==>                                                       (2 + 2) / 50]
+
+[Stage 2:====>                                                     (4 + 2) / 50]
+
+[Stage 2:======>                                                   (6 + 2) / 50]
+
+[Stage 2:===========>                                             (10 + 2) / 50]
+
+[Stage 2:===============>                                         (14 + 2) / 50]
+
+[Stage 2:====================>                                    (18 + 2) / 50]
+
+[Stage 2:=========================>                               (22 + 2) / 50]
+
+[Stage 2:=============================>                           (26 + 2) / 50]
+
+[Stage 2:===================================>                     (31 + 2) / 50]
+
+[Stage 2:=======================================>                 (35 + 2) / 50]
+
+[Stage 2:=============================================>           (40 + 2) / 50]
+
+[Stage 2:===================================================>     (45 + 2) / 50]
+
+                                                                                
+
+[Stage 8:=============================>                             (1 + 1) / 2]
+
+                                                                                
+
+[Stage 12:========================================>               (36 + 4) / 50]
+
+                                                                                
+26/12/16 09:07:21 WARN AdminClientConfig: These configurations '[key.deserializer, value.deserializer, enable.auto.commit, max.poll.records, auto.offset.reset]' were supplied but are not used yet.
+
+[Stage 14:=============================>                            (1 + 1) / 2]
+
+[Stage 15:>                                                         (0 + 1) / 1]
+
+                                                                                
+
+[Stage 18:=============>                                          (12 + 2) / 50]
+
+[Stage 18:=====================>                                  (19 + 2) / 50]
+
+[Stage 18:============================>                           (25 + 2) / 50]
+
+[Stage 18:==================================>                     (31 + 2) / 50]
+
+[Stage 18:==========================================>             (38 + 2) / 50]
+
+[Stage 18:=================================================>      (44 + 2) / 50]
+
+                                                                                
+26/12/16 09:07:27 WARN AdminClientConfig: These configurations '[key.deserializer, value.deserializer, enable.auto.commit, max.poll.records, auto.offset.reset]' were supplied but are not used yet.
+26/12/16 09:07:27 WARN AdminClientConfig: These configurations '[key.deserializer, value.deserializer, enable.auto.commit, max.poll.records, auto.offset.reset]' were supplied but are not used yet.
+
+[Stage 41:>                                                         (0 + 2) / 2]
+
+[Stage 41:=============================>                            (1 + 1) / 2]
+
+                                                                                
+
+[Stage 77:>                                                         (0 + 2) / 2]
+
+[Stage 77:=============================>                            (1 + 1) / 2]
+
+                                                                                
+
+[Stage 78:>                                                         (0 + 2) / 2]
+
+[Stage 78:=============================>                            (1 + 1) / 2]
+
+                                                                                
+
+[Stage 79:>                                                         (0 + 2) / 2]
+
+[Stage 79:=============================>                            (1 + 1) / 2]
+
+                                                                                
+
+[Stage 83:>                                                         (0 + 2) / 2]
+
+                                                                                
+
+[Stage 85:>                                                         (0 + 2) / 2]
+
+                                                                                
+
+[Stage 93:>                                                         (0 + 2) / 2]
+
+[Stage 93:=============================>                            (1 + 1) / 2]
+
+                                                                                
+
+[Stage 97:>                                                         (0 + 2) / 2]
+
+[Stage 97:=============================>                            (1 + 1) / 2]
+
+                                                                                

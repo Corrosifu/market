@@ -1,0 +1,30 @@
+Offsets Kafka au départ: {'shipments.events': 'shipments.events:0:382939', 'orders.events': 'orders.events:0:290'}
+
+### Scénario A (ZIP : non)
+  raw             38.5 s  code 0
+  staging         76.8 s  code 0
+  curated         52.7 s  code 0
+  consumption     65.5 s  code 0
+  total          233.5 s
+
+### Scénario B (ZIP : non)
+  raw             48.9 s  code 0
+  staging        144.3 s  code 0
+  curated         49.0 s  code 0
+  consumption     56.1 s  code 0
+  total          298.4 s
+
+### Scénario C (ZIP : oui)
+  raw            117.5 s  code 0
+  staging        114.3 s  code 0
+  curated         42.5 s  code 0
+  consumption     50.2 s  code 0
+  total          324.5 s
+
+### Scénario D (ZIP : oui)
+  raw            105.7 s  code 0
+  staging         95.8 s  code 0
+  curated         54.7 s  code 0
+  consumption     48.4 s  code 0
+  total          304.5 s
+Offsets Kafka à la fin: {'shipments.events': 'shipments.events:0:382939', 'orders.events': 'orders.events:0:290'}

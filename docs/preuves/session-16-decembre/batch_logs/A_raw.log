@@ -1,0 +1,17 @@
+
+--- stderr ---
+26/12/16 08:56:16 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+26/12/16 08:56:23 WARN MetricsConfig: Cannot locate configuration: tried hadoop-metrics2-s3a-file-system.properties,hadoop-metrics2.properties
+26/12/16 08:56:31 WARN AdminClientConfig: These configurations '[key.deserializer, value.deserializer, enable.auto.commit, max.poll.records, auto.offset.reset]' were supplied but are not used yet.
+
+[Stage 0:>                                                          (0 + 1) / 1]
+
+                                                                                
+26/12/16 08:56:47 WARN AdminClientConfig: These configurations '[key.deserializer, value.deserializer, enable.auto.commit, max.poll.records, auto.offset.reset]' were supplied but are not used yet.
+
+[Stage 1:>                                                          (0 + 1) / 1]
+
+                                                                                
+Cache de démonstration absent (/demo/Market_English_v3.zip). Lancez make fetch-data.

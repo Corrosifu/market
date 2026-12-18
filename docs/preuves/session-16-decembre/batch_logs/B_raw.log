@@ -1,0 +1,99 @@
+
+--- stderr ---
+26/12/16 09:01:07 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+26/12/16 09:01:13 WARN MetricsConfig: Cannot locate configuration: tried hadoop-metrics2-s3a-file-system.properties,hadoop-metrics2.properties
+26/12/16 09:01:24 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+
+[Stage 0:>                                                          (0 + 1) / 1]
+
+[Stage 2:>                                                         (0 + 2) / 50]
+
+[Stage 2:==>                                                       (2 + 2) / 50]
+
+[Stage 2:====>                                                     (4 + 2) / 50]
+
+[Stage 2:======>                                                   (6 + 2) / 50]
+
+[Stage 2:=========>                                                (8 + 2) / 50]
+
+[Stage 2:===========>                                             (10 + 2) / 50]
+
+[Stage 2:=============>                                           (12 + 2) / 50]
+
+[Stage 2:=================>                                       (15 + 2) / 50]
+
+[Stage 2:====================>                                    (18 + 2) / 50]
+
+[Stage 2:=========================>                               (22 + 2) / 50]
+
+[Stage 2:===========================>                             (24 + 2) / 50]
+
+[Stage 2:===============================>                         (28 + 2) / 50]
+
+[Stage 2:==================================>                      (30 + 2) / 50]
+
+[Stage 2:======================================>                  (34 + 2) / 50]
+
+[Stage 2:=========================================>               (36 + 2) / 50]
+
+[Stage 2:============================================>            (39 + 2) / 50]
+
+[Stage 2:===============================================>         (42 + 2) / 50]
+
+[Stage 2:==================================================>      (44 + 3) / 50]
+
+[Stage 2:======================================================>  (48 + 2) / 50]
+
+                                                                                
+
+[Stage 7:==============================>                          (27 + 2) / 50]
+
+[Stage 7:====================================================>    (46 + 2) / 50]
+
+                                                                                
+
+[Stage 8:>                                                          (0 + 2) / 2]
+
+[Stage 8:=============================>                             (1 + 1) / 2]
+
+                                                                                
+26/12/16 09:01:42 WARN AdminClientConfig: These configurations '[key.deserializer, value.deserializer, enable.auto.commit, max.poll.records, auto.offset.reset]' were supplied but are not used yet.
+
+[Stage 14:=============================>                            (1 + 1) / 2]
+
+[Stage 15:>                                                         (0 + 1) / 1]
+
+                                                                                
+
+[Stage 18:=========>                                               (8 + 2) / 50]
+
+[Stage 18:=============>                                          (12 + 2) / 50]
+
+[Stage 18:====================>                                   (18 + 2) / 50]
+
+[Stage 18:========================>                               (22 + 2) / 50]
+
+[Stage 18:=============================>                          (26 + 2) / 50]
+
+[Stage 18:=================================>                      (30 + 2) / 50]
+
+[Stage 18:======================================>                 (34 + 2) / 50]
+
+[Stage 18:========================================>               (36 + 2) / 50]
+
+[Stage 18:============================================>           (40 + 2) / 50]
+
+[Stage 18:================================================>       (43 + 3) / 50]
+
+[Stage 18:=====================================================>  (48 + 2) / 50]
+
+                                                                                
+
+[Stage 28:=====================================================>  (48 + 2) / 50]
+
+                                                                                
+26/12/16 09:01:51 WARN AdminClientConfig: These configurations '[key.deserializer, value.deserializer, enable.auto.commit, max.poll.records, auto.offset.reset]' were supplied but are not used yet.
+26/12/16 09:01:52 WARN AdminClientConfig: These configurations '[key.deserializer, value.deserializer, enable.auto.commit, max.poll.records, auto.offset.reset]' were supplied but are not used yet.
+Cache de démonstration absent (/demo/Market_English_v3.zip). Lancez make fetch-data.
