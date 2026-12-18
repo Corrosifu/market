@@ -8,7 +8,7 @@ Le job Spark lit `shipments.events` depuis Kafka. Il ajoute les entrées et sous
 
 | Variable | Défaut Compose | Rôle |
 | --- | --- | --- |
-| `KAFKA_BOOTSTRAP_SERVERS` | `kafka:9092` | Adresse Kafka |
+| `KAFKA_BOOTSTRAP_SERVERS` | `kafka:9092,kafka-2:9092,kafka-3:9092` | Adresse Kafka |
 | `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB` | `postgres`, `5432`, `market` | Connexion PostgreSQL |
 | `REALTIME_DB_PASSWORD` | Obligatoire | Mot de passe du rôle `realtime_svc` |
 | `HUB_SATURATION_THRESHOLD` | `0.90` | Seuil de saturation, hypothèse |

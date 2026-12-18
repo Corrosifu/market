@@ -28,6 +28,6 @@ L'interface conserve ses parcours et ses dépendances actuels. Les parcours par 
 
 SeaweedFS et Garage sont les deux candidats du plan B si MinIO ne peut plus être construit ou maintenu. Avant de basculer, vérifier l'écriture et la relecture des tables Delta via S3A, leur relecture par un client Delta indépendant, ainsi que l'import des images et les droits des compartiments. Le remplacement reste à qualifier avant toute migration.
 
-## Alternative écartée à citer à l'oral
+## Alternative écartée
 
 Basculer sur le repli Streamlit obligerait à reprendre les parcours déjà livrés si près du rendu. Migrer MinIO immédiatement ajouterait un changement de stockage au risque de la démonstration. La construction épinglée conserve la pile actuelle et le plan B explicite les vérifications nécessaires avant de la remplacer.

@@ -27,6 +27,6 @@ La cohérence entre services est progressive. Un échec de transport laisse parf
 
 La saga de création d'un produit peut laisser un produit `inactive` orphelin si le processus s'arrête après la création et avant l'activation ou la compensation. Cette limite est assumée : aucun balayage automatique de ces produits n'est prévu.
 
-## Alternative écartée à citer à l'oral
+## Alternative écartée
 
 Une transaction distribuée imposerait de coordonner la validation des différents services et de leur stockage. La saga conserve les transactions locales et rend explicites les effets à compenser lorsqu'une étape échoue.

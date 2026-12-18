@@ -124,7 +124,7 @@ versionnés. Le montant confirmé est une chaîne à deux décimales, jamais un 
 | `PAYMENT_URL` | `http://payment:8000` |
 | `DELIVERY_URL` | vide ; permis seulement en `local` |
 | `DELIVERY_TIMEOUT_SECONDS` | `1` |
-| `KAFKA_BOOTSTRAP_SERVERS` | `kafka:9092` |
+| `KAFKA_BOOTSTRAP_SERVERS` | `kafka:9092,kafka-2:9092,kafka-3:9092` |
 | `PAYMENT_TIMEOUT_SECONDS` | `1` |
 | `INVENTORY_TIMEOUT_SECONDS` | `1` |
 | `RETRY_ATTEMPTS` | `3` |

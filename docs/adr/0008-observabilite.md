@@ -5,7 +5,7 @@
 
 ## Contexte
 
-La soutenance doit permettre de suivre une commande entre services, de retrouver ses journaux et de voir une panne puis la reprise du traitement temps réel. Les mesures doivent rester consultables lorsqu’un composant s’arrête.
+La démonstration doit permettre de suivre une commande entre services, de retrouver ses journaux et de voir une panne puis la reprise du traitement temps réel. Les mesures doivent rester consultables lorsqu’un composant s’arrête.
 
 ## Options étudiées
 
@@ -46,6 +46,6 @@ Les règles sont évaluées toutes les 10 secondes. Leurs paramètres sont des h
 - Les traces gardent le chemin des requêtes (utile pour retrouver une commande) mais jamais la chaîne de requête ; les métriques et les journaux n’ont que la route modèle.
 - Le durcissement des conteneurs (capacités retirées, pas de nouveaux privilèges) couvre les services applicatifs, la passerelle, Spark et l’observabilité ; le simulateur, les jobs par lots et les images de bases de données, `read_only` et l’analyse d’images relèvent de l’étape de durcissement finale.
 
-## Alternative écartée à citer à l’oral
+## Alternative écartée
 
 Traefik aurait demandé de migrer les règles de la passerelle. Alertmanager aurait ajouté un composant pour des notifications hors Grafana. Les métriques par OTLP auraient ajouté une conversion entre leur émission et leur collecte. Le profil de démonstration s’appuie sur NGINX, la collecte directe de Prometheus et les alertes intégrées à Grafana.

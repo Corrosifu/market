@@ -8,7 +8,7 @@ Le profil Compose `obs` réunit les six composants ci-dessous. Les services envo
 | Jaeger | Reçoit les traces du Collector et permet de les rechercher | 4317 (OTLP/gRPC), 16686 (interface et API) | `http://127.0.0.1:16686` |
 | Prometheus | Collecte les métriques et les conserve jusqu’à 7 jours, avec une limite de rétention de 512 MiB | 9090 (interface et API) | `http://127.0.0.1:9090` |
 | Grafana | Affiche les tableaux de bord à partir de Prometheus et donne accès aux traces Jaeger. La consultation anonyme a le rôle Viewer | 3000 (interface et API) | `http://127.0.0.1:3000` |
-| Exportateur Kafka | Expose les métriques des partitions et le retard des groupes de consommateurs via le broker `kafka:9092` | 9308 (métriques) | Aucun port publié |
+| Exportateur Kafka | Expose les métriques des partitions et le retard des groupes de consommateurs via les trois brokers (`kafka:9092` en amorçage) | 9308 (métriques) | Aucun port publié |
 | Exportateur NGINX | Lit `http://gateway:8081/stub_status` et expose les métriques de la passerelle | 9113 (métriques) | Aucun port publié |
 
 ## Commandes

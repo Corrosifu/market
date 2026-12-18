@@ -11,15 +11,15 @@ Cluster KRaft de trois nœuds (brokers et contrôleurs), quorum à trois votants
 | Essai | Résultat |
 |---|---|
 | Quorum | Trois votants, un leader de quorum. |
-| Sujets `shipments.events` et `hubs.alerts` | Réplication 3, ISR complet (2, 3, 1). |
-| Perte du broker qui dirige la partition, avec 100 messages écrits avant et 100 pendant la panne | La direction passe à un autre nœud ; 200 messages relus sur 200, aucun perdu. |
+| Sujets `shipments.events` et `hubs.alerts` | Réplication 3, ISR complet, mêmes membres 1, 2 et 3. |
+| Perte du broker qui dirige la partition, avec 100 messages écrits avant et 100 pendant la panne | Sur la partition d'essai, la direction passe à un autre nœud ; 200 valeurs distinctes relues sur 200 attendues. |
 | Perte de deux brokers sur trois | Les écritures en `acks=all` sont refusées (`NOT_ENOUGH_REPLICAS`) ; le message refusé n'est pas accepté, ni avant ni après le retour des brokers. |
 | Retour des brokers | L'ISR complet est rétabli ; une écriture réussit de nouveau. |
 | Chaîne réelle, un broker arrêté, rafale de 285 événements sur `HUB-LOC-1` | 285 événements publiés, 0 doublon ; une alerte de plus sur `hubs.alerts` (1 puis 2) ; le hub passe de `OPEN` à `SATURATED`. |
 
 ## Ce que cela établit, et ce que cela n'établit pas
 
-- Un broker peut s'arrêter, y compris celui qui dirige la partition, sans perte de message ni arrêt de la chaîne d'alerte.
+- Sur la partition d'essai, l'arrêt du broker qui la dirige n'a fait perdre aucun message. Pendant la rafale applicative, `kafka-2` était arrêté mais la sortie ne montre pas qu'il dirigeait les sujets applicatifs (le broker 1 les dirigeait aux relevés initial et final) : la bascule de leader n'a été éprouvée que sur la partition d'essai.
 - Avec deux brokers perdus, le système refuse d'écrire plutôt que d'accepter un message qu'il ne pourrait pas répliquer : c'est le comportement voulu de `min.insync.replicas`.
 - **Limite.** Les trois brokers tournent sur la même machine : cela couvre la panne d'un processus, pas celle de l'hôte ni du disque. La haute disponibilité des autres briques d'infrastructure reste non démontrée (voir l'[ADR 0018](../adr/0018-haute-disponibilite.md)).
 - **Limite de mesure.** La rafale a été jouée une fois, avec un seul broker arrêté. Le compteur d'occupation du service de livraison (142 places sur 300) n'est pas la présence physique calculée par Spark : le statut `SATURATED` vient de l'alerte, pas du compteur.

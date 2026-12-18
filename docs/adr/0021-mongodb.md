@@ -30,6 +30,6 @@ Le prix payé est lu dans le catalogue au moment de la commande, par un appel HT
 - Instance unique sur ce poste ; la cible (ensemble de réplication) est décrite dans l'[ADR 0018](0018-haute-disponibilite.md), non réalisée.
 - Un échec entre le catalogue et les commandes peut laisser un état intermédiaire jusqu'à la compensation de la saga ([ADR 0010](0010-saga-et-idempotence.md)) : c'est le coût de ne pas avoir de transaction répartie.
 
-## Alternative écartée à citer à l'oral
+## Alternative écartée
 
 « Pourquoi pas tout dans PostgreSQL avec du `JSONB` ? » Cela stockerait les attributs, mais la base ne contrôlerait pas le schéma de chaque catégorie, et le sujet attend une base non relationnelle justifiée. Inversement, mettre le stock dans MongoDB aurait fait perdre la garantie « jamais négatif » portée par la base elle-même.

@@ -7,7 +7,7 @@
 
 Market n'a aucun volume de données : les données de départ ne contiennent que les fixtures dont les tests de la pile ont besoin (comptes `*@market.test`, `SKU-DEMO-1`, `SKU-LAST-1`, `SKU-SELLER-A-1`, `SKU-SELLER-B-1`, `HUB-TEST-10`). Les tests les rétablissent à répétition : elles doivent rester petites, rapides et idempotentes.
 
-Le lakehouse (S5), les tableaux de bord (S6) et la soutenance ont besoin d'un volume crédible, multi-catégories et multi-vendeurs. Un paquet autonome a été retenu : `Market_English_v3.zip` (43,8 Mo, 287 Mo décompressé, SHA-256 `f7c08623b9987bcf8f017daf6d3b0a25bc5131dbc9db6c655854724afef205fc`, bibliothèque standard Python seule).
+Le lakehouse (S5), les tableaux de bord (S6) et la démonstration ont besoin d'un volume crédible, multi-catégories et multi-vendeurs. Un paquet autonome a été retenu : `Market_English_v3.zip` (43,8 Mo, 287 Mo décompressé, SHA-256 `f7c08623b9987bcf8f017daf6d3b0a25bc5131dbc9db6c655854724afef205fc`, bibliothèque standard Python seule).
 
 Ce qui est réel et ce qui ne l'est pas :
 - **Réel** (UCI Online Retail II, Chen 2012, https://doi.org/10.24432/C5CG6D, licence CC BY 4.0) : regroupements de factures, noms de produits, quantités, prix unitaires et dates d'origine de 4 136 commandes d'un grossiste britannique d'articles cadeaux. Ce n'est pas une marketplace.
@@ -31,12 +31,12 @@ Le paquet n'a jamais été importé dans PostgreSQL, MongoDB ou Delta. Sa versio
 **Option B**, avec ces règles. Les commandes et fichiers cités ci-dessous (`make seed` et ses données de départ, `make fetch-data`, `make load-demo`, `data/demo/manifest.json`) sont **à livrer** avec les services concernés (étapes S1 à S5) : à la date de cette décision, ils n'existaient pas encore. `make seed`, `make fetch-data`, `make load-demo` et `data/demo/manifest.json` sont livrés en S1 pour le catalogue ; les chargeurs des commandes, du stock, des livraisons et du lakehouse suivent en S2 à S5.
 
 1. **Deux jeux distincts.** `make seed` reste le jeu de fixtures des tests, inchangé. Le jeu de démonstration se charge par `make load-demo PROFILE=ci|demo`, avec des identifiants qui ne recouvrent jamais ceux des fixtures (`PRD_…`, `SELLER_SYN_…`, `OFFER_SYN_…`, `ORD_…`, `SHIP_SYN_…`, `HUB_SYN_…`). Aucun test existant ne dépend du jeu de démonstration.
-2. **Aucune donnée versionnée.** Le zip est publié comme asset de release du dépôt public `market` (tag `dataset-v3`). `make fetch-data` le télécharge, vérifie le SHA-256 épinglé dans `data/demo/manifest.json`, l'extrait dans un cache ignoré par Git, puis lance le `verify.py` du paquet, seulement après le contrôle d'empreinte. Bibliothèque standard seule.
+2. **Aucune donnée versionnée.** Le zip est publié comme asset de release du dépôt public `market` (tag `dataset-v3.1`). `make fetch-data` le télécharge, vérifie le SHA-256 épinglé dans `data/demo/manifest.json`, l'extrait dans un cache ignoré par Git, puis lance le `verify.py` du paquet, seulement après le contrôle d'empreinte. Bibliothèque standard seule.
 3. **Scripts du paquet non intégrés.** `generate.py`, `catalog_syn.py`, `source_tools.py`, `verify.py` et `replay.py` restent dans le zip, qui garde ainsi sa provenance. Le dépôt contient seulement notre chargeur.
 4. **Profils.** `demo` charge le paquet entier, 12 000 commandes synthétiques comprises (volume, 26 catégories vendues). `ci` charge un sous-ensemble déterministe d'environ 300 commandes, fermé sur les clés étrangères (vendeurs, produits, offres, colis et événements des commandes retenues). Pas de repli entièrement synthétique : le générateur exige le paquet v2. Si le zip est indisponible, la démonstration tourne sur les fixtures et le simulateur, avec un message explicite.
 5. **Chargement sans dépendance nouvelle.** PostgreSQL par `\copy` dans le conteneur `postgres` ; MongoDB par `mongoimport` (présent dans l'image `mongo:7.0.18`). Le chargement est idempotent : relancé, il ne crée aucun doublon.
 6. **Import, pas opération métier.** Les commandes historiques sont chargées dans leur état final : elles ne passent ni par la Saga ni par l'outbox et ne publient aucun événement. Le flux temps réel de la démonstration vient du simulateur, qui sait rejouer `event_deliveries` avec un facteur d'accélération. La saturation en direct reste portée par le simulateur de S4.
-7. **Provenance conservée** : une colonne (ou un champ) `provenance_kind` sur chaque table chargée, pour distinguer réel et synthétique devant le jury.
+7. **Provenance conservée** : une colonne (ou un champ) `provenance_kind` sur chaque table chargée, pour distinguer réel et synthétique.
 
 Correspondance avec le modèle Market :
 
@@ -64,9 +64,9 @@ Correspondance avec le modèle Market :
 - Prévu : la CI d'intégration téléchargera le zip (cache des Actions) pour charger le profil `ci` ; elle ne chargera jamais le profil `demo`. Ce n'est pas encore en place à la fin de S1.
 - Le README public cite la source UCI et la licence CC BY 4.0, et dit ce qui est synthétique.
 - Le vocabulaire est imposé : « pseudonymisé », jamais « anonyme » ; « synthétique » pour tout ce qui n'est pas observé.
-- Limites à dire à l'oral : un seul hub saturé dans le jeu ; source britannique d'articles cadeaux, pas une marketplace ; produits synthétiques peu variés ; v3 non reconstruite depuis le classeur UCI officiel.
+- Limites : un seul hub saturé dans le jeu ; source britannique d'articles cadeaux, pas une marketplace ; produits synthétiques peu variés ; v3 non reconstruite depuis le classeur UCI officiel.
 
-## Alternative écartée à citer à l'oral
+## Alternative écartée
 
 Charger le volume avec les données de départ : les tests de la pile rétablissent ces données à répétition, et leurs fixtures rares (dernier article, hub de capacité 10) seraient noyées dans 16 000 commandes. Séparer fixtures et démonstration garde des tests rapides et déterministes.
 
@@ -82,7 +82,7 @@ Un audit en lecture seule du paquet v3 (5 décembre) a montré que le jeu est co
 
 Le paquet **v3.1** est le paquet v3 passé dans une **surcouche déterministe** (`data/demo/overlay_v31.py`, bibliothèque standard seule). `generate.py` n'est pas modifié ni versionné (il exige l'extrait v2). Les comptes ne changent pas : mêmes lignes, mêmes 300 premières commandes du profil `ci`, mêmes identifiants `PRD_…`, `SELLER_SYN_…`, `OFFER_SYN_…`, `ORD_…`, `SHIP_SYN_…`, `HUB_SYN_…`. Seuls changent `carrier_id`, les horodatages dérivés des événements de livraison et les textes des produits.
 
-**Circularité, à dire à l'oral.** Les écarts de délai sont **injectés par nous** par cette surcouche. Le registre de promesses qui les retrouvera redécouvre une vérité que nous avons posée : il démontre que le mécanisme fonctionne, pas qu'il prédit le réel. Les données restent **synthétiques**, `provenance_kind` est inchangé, et le README le dit.
+**Circularité.** Les écarts de délai sont **injectés par nous** par cette surcouche. Le registre de promesses qui les retrouvera redécouvre une vérité que nous avons posée : il démontre que le mécanisme fonctionne, pas qu'il prédit le réel. Les données restent **synthétiques**, `provenance_kind` est inchangé, et le README le dit.
 
 ### Paramètres, fixés avant toute mesure
 
@@ -132,7 +132,7 @@ Hors périmètre, à décider par l'équipe : `verify.py` exige que les clients 
 
 ### Sortie et publication
 
-`Market_English_v3.1.zip`, construit hors dépôt, `verify.py` vert, nouvelle empreinte SHA-256. `data/demo/manifest.json` : url `dataset-v3.1` et sha256 ; comptes des profils inchangés. Le test de réception du jeu de données épingle l'URL et l'empreinte de la v3 : sa mise à jour est faite à part, par l'équipe. La publication de l'asset de release `dataset-v3.1` sur `Corrosifu/market` est aussi faite par l'équipe. Rien n'est importé dans les bases ni lancé dans Docker par cette étape.
+`Market_English_v3.1.zip`, construit hors dépôt, `verify.py` vert, nouvelle empreinte SHA-256. `data/demo/manifest.json` : url `dataset-v3.1` et sha256 ; comptes des profils inchangés. Le test de réception du jeu de données épingle l'URL et l'empreinte de la v3 : sa mise à jour est faite à part, par l'équipe. La publication de l'asset de release `dataset-v3.1` sur ce dépôt est aussi faite par l'équipe. Rien n'est importé dans les bases ni lancé dans Docker par cette étape.
 
 ### Résultat (2026-12-06)
 

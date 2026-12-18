@@ -13,7 +13,7 @@ Le schéma PostgreSQL est `delivery`, le rôle est `delivery_svc`.
 | `POSTGRES_PORT` | `5432` |
 | `POSTGRES_DB` | `market` |
 | `DELIVERY_DB_PASSWORD` | exigé, aucun défaut |
-| `KAFKA_BOOTSTRAP_SERVERS` | `kafka:9092` |
+| `KAFKA_BOOTSTRAP_SERVERS` | `kafka:9092,kafka-2:9092,kafka-3:9092` |
 | `LOG_LEVEL` | `INFO` |
 | `SHIPMENT_DELAY_MINUTES` | `120` |
 | `PROMISE_P50_HOURS` | `73` (hypothèse) |

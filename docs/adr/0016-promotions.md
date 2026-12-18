@@ -36,6 +36,6 @@ Option A.
 - Coupé : cumul, codes promo, remises par catégorie ou par vendeur, plafond et budget, remise en montant fixe, historique des prix (donc pas de mention du « prix le plus bas des 30 derniers jours », exigence de transparence réelle à citer comme limite), route dédiée de liste des seules promotions (remplacée par le filtre `promoted`), remises dans le jeu de démonstration (créées en direct avec un jeton `admin`).
 - Le statut reste « proposé » tant que l'équipe ne l'a pas passé à « accepté ». L'ADR 0015 (coupes de périmètre) doit être mis à jour pour cette reprise.
 
-## Alternative écartée à citer à l'oral
+## Alternative écartée
 
 « Pourquoi ne pas calculer la remise dans `order` ? » Parce qu'une remise affichée par le catalogue et recalculée ailleurs finit par diverger ; avec une seule source, le prix payé est celui qui est affiché.

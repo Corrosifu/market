@@ -365,5 +365,5 @@ it("affiche une page Contactez-nous statique, sans formulaire", async () => {
   expect(await screen.findByRole("heading", { name: "Contactez-nous" })).toBeVisible();
   expect(screen.getByText(/pas de service client ni de formulaire/)).toBeVisible();
   expect(screen.queryByRole("textbox")).toBeNull();
-  expect(screen.getByRole("link", { name: "contact@phileas.com" })).toHaveAttribute("href", "mailto:contact@phileas.com");
+  expect(screen.getByRole("link", { name: "contact@market.test" })).toHaveAttribute("href", "mailto:contact@market.test");
 });

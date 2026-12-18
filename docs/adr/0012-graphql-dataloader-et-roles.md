@@ -25,6 +25,6 @@ Les résolveurs appliquent la matrice des rôles de l'[ADR 0005](0005-modele-de-
 
 Le nombre d'appels de lecture dépend des lots nécessaires au lieu de croître à chaque objet d'une même relation. La durée de vie du cache borne la réutilisation des résultats au contexte d'identité de la requête. Toute nouvelle relation doit être examinée pour ses droits d'accès et son mode de chargement.
 
-## Alternative écartée à citer à l'oral
+## Alternative écartée
 
 Faire les jointures dans React reporterait la coordination et les erreurs partielles sur le navigateur. GraphQL compose les résultats côté API, avec des chargements groupés et la matrice d'accès commune.

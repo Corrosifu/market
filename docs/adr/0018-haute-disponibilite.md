@@ -1,4 +1,4 @@
-# 0018. Haute disponibilité : redondance applicative démontrée, infrastructure en instance unique
+# 0018. Haute disponibilité : redondance applicative et Kafka à trois brokers, autres bases en instance unique
 
 - Statut : accepté
 - Date : 2026-12-13
@@ -12,7 +12,7 @@ Le sujet demande une architecture scalable et résiliente fondée sur des systè
 | Option | Avantages | Inconvénients |
 |---|---|---|
 | A. Deux instances de chaque service applicatif derrière la gateway, démonstration par `make ha-check` | Aucun changement de code ni de configuration par défaut ; coût d'environ 85 Mo par instance ; la panne d'une instance est visible et mesurable | Ne protège ni les bases, ni le broker, ni le stockage objet, ni la gateway |
-| B. Réplique PostgreSQL, ensemble de réplication MongoDB, trois brokers Kafka, MinIO distribué | Couvre les données et le bus | Environ 2 Go de mémoire en plus et une procédure de bascule à écrire et à tester : hors de portée du poste et du délai avant le gel du code du 13 décembre |
+| B. Réplique PostgreSQL, ensemble de réplication MongoDB, trois brokers Kafka, MinIO distribué | Couvre les données et le bus | Environ 2 Go de mémoire en plus et une procédure de bascule à écrire et à tester : hors de portée du poste et du délai avant le gel du code du 13 décembre, sauf la partie Kafka réalisée ensuite (voir plus bas) |
 | C. Kubernetes avec plusieurs nœuds | Cible de production réaliste | Un seul poste physique : la redondance matérielle reste fictive ; coût de mise en place élevé |
 | D. Ne rien faire et décrire la limite | Aucun risque de régression | Aucune preuve de tolérance à la panne d'une instance |
 

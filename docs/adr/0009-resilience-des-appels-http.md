@@ -28,6 +28,6 @@ Dans `order`, les délais, le nombre de relances et les seuils relèvent de la c
 
 Chaque tentative a une durée bornée, tandis que les relances et leurs délais d'attente s'ajoutent à la latence totale. Un échec rapide est possible lorsque le disjoncteur est ouvert ou que la capacité d'appel est atteinte. L'[ADR 0008](0008-observabilite.md) décrit le suivi des disjoncteurs et de la disponibilité des services.
 
-## Alternative écartée à citer à l'oral
+## Alternative écartée
 
 Un délai maximal accompagné de relances systématiques ferait patienter chaque requête à nouveau pendant une panne prolongée. Le disjoncteur réduit ces tentatives et le bulkhead protège l'appelant avant même l'ouverture du circuit.

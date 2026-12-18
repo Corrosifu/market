@@ -5,7 +5,7 @@
 
 ## Contexte
 
-L'ADR 0015 (coupes de périmètre, rédigé sur la branche `adr-coupes`) avait retiré l'onglet « Meilleures ventes ». Le 11 décembre 2026, l'équipe a décidé de le construire en version minimale avant le gel du code du 13 décembre. Les ventes vivent dans `orders.order_lines` (service `order`). Le lakehouse (ADR 0004) contient aussi des ventes, mais l'interface ne le lit pas.
+L'ADR 0015 (coupes de périmètre) avait retiré l'onglet « Meilleures ventes ». Le 11 décembre 2026, l'équipe a décidé de le construire en version minimale avant le gel du code du 13 décembre. Les ventes vivent dans `orders.order_lines` (service `order`). Le lakehouse (ADR 0004) contient aussi des ventes, mais l'interface ne le lit pas.
 
 Deux contraintes de démonstration orientent la décision :
 
@@ -38,13 +38,13 @@ Option A. `GET /v1/orders/best-sellers?limit=&days=` renvoie, pour les commandes
 ## Conséquences
 
 - Le classement compte les commandes **confirmées**, pas les livrées : `order` ne connaît pas la livraison. Le chargeur du jeu v3.1 écrit toutes ses commandes avec le statut `CONFIRMED` et garde le statut historique dans `historical_status` : un classement sur ce jeu compte donc aussi des commandes historiquement annulées ou retournées.
-- **Limite assumée : données synthétiques, un classement n'a pas de sens commercial.** Il reflète le générateur du jeu, pas des clients. À dire à l'oral et à afficher dans l'interface.
+- **Limite assumée : données synthétiques, un classement n'a pas de sens commercial.** Il reflète le générateur du jeu, pas des clients. À préciser et à afficher dans l'interface.
 - La fenêtre ancrée rend la démonstration possible avec le jeu de mai 2026, mais « les 30 derniers jours » désigne alors les 30 jours précédant la dernière commande, pas les 30 derniers jours du calendrier. Sur une base vivante, où une commande récente existe, les deux définitions coïncident presque. C'est un choix de démonstration, qui reste interne : la réponse n'indique pas la date d'ancrage.
 - Route publique : n'importe qui peut déclencher la requête ; elle est bornée (`limit` ≤ 20, `days` ≤ 365, un seul agrégat) et limitée en débit à la gateway. Pas de cache : chaque appel exécute la requête.
 - Coupé : cache, classement par catégorie ou vendeur, tendances, classement sur valeur monétaire, zone gold, identifiant produit dans la réponse.
 - Le statut reste « proposé » tant que l'équipe ne l'a pas passé à « accepté ». L'ADR 0015 doit être mis à jour (fonction reprise).
 
-## Alternative écartée à citer à l'oral
+## Alternative écartée
 
 « Pourquoi pas le lakehouse ? » Parce que l'interface lit les services, pas Delta ; relier les deux en deux jours aurait produit une démonstration fragile. La requête SQL est bornée et testable.
 

@@ -1,6 +1,6 @@
 # 0002. Places tenues dans les hubs
 
-- Statut : accepté ; l'hypothèse de modèle reste à valider avec l'encadrant.
+- Statut : accepté ; l'hypothèse de modèle reste à valider.
 - Date : 2026-11-24
 
 ## Contexte
@@ -104,7 +104,7 @@ d'une attente possible sur le verrou. En maintenance, les expéditions ouvertes
 et les places manuelles permettent de reconstruire le compteur et de détecter
 un écart avec la capacité déclarée.
 
-## Alternatives écartées à citer à l'oral
+## Alternatives écartées
 
 Compter uniquement la présence physique laisserait d'autres expéditions prendre
 la place entre une sortie pour livraison et une nouvelle tentative : son retour

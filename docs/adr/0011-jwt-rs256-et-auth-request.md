@@ -25,6 +25,6 @@ Sur les routes protégées, la passerelle remplace `X-User-Id` et `X-User-Role` 
 
 Une panne de `auth` rend les routes protégées indisponibles. Le réseau Docker interne constitue la frontière de confiance des en-têtes d'identité. Le réseau commun est conservé ; il suppose que les conteneurs qui y sont connectés sont de confiance. La clé privée doit rester dans le périmètre du service qui émet les jetons.
 
-## Alternative écartée à citer à l'oral
+## Alternative écartée
 
 La vérification dans chaque service renforcerait sa capacité à contrôler seul l'identité de l'appelant. Elle demanderait de distribuer les clés publiques et de maintenir les mêmes règles de validation dans plusieurs applications. La passerelle centralise ce contrôle et laisse les décisions d'accès aux services responsables des ressources.

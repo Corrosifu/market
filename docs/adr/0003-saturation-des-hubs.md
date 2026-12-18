@@ -36,7 +36,7 @@ Kafka est lu au moins une fois. On vise l'exactly-once de bout en bout par idemp
 
 Le seuil de 90 %, la fenêtre fixe de cinq minutes et le watermark de dix minutes sont des hypothèses configurables.
 
-## Alternative écartée à citer à l'oral
+## Alternative écartée
 
 Les places tenues mesurent les engagements de livraison. La saturation doit réagir à la présence physique déclarée.
 

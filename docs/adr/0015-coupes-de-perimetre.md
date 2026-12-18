@@ -5,7 +5,7 @@
 
 ## Contexte
 
-Le code est gelé le 13 décembre 2026 et le rendu a lieu le 17. Le 11 décembre 2026, l'équipe a décidé de ne pas construire plusieurs fonctionnalités d'une marketplace classique (tableau de bord vendeur, liste de souhaits, avis), ni de reprendre celles que l'étape S9 a coupées. Les onglets « Promotions » et « Meilleures ventes », d'abord inscrits dans cette liste, ont été **réintégrés le même jour** : l'équipe a décidé de les construire les 11 et 12 décembre, avant le gel (voir ci-dessous). Jusqu'ici, seul l'[ADR 0001](0001-jeu-de-donnees-de-demonstration.md) évoque l'idée en passant et le cahier des charges de l'étape S9 (sur la branche `orch/S9`) liste les coupes de S9 ; aucun document destiné au jury ne les réunit. Cet ADR les consigne pour qu'une absence soit lue comme un choix et non comme un oubli.
+Le code est gelé le 13 décembre 2026. Le 11 décembre 2026, l'équipe a décidé de ne pas construire plusieurs fonctionnalités d'une marketplace classique (tableau de bord vendeur, liste de souhaits, avis), ni de reprendre celles que l'étape S9 a coupées. Les onglets « Promotions » et « Meilleures ventes », d'abord inscrits dans cette liste, ont été **réintégrés le même jour** : l'équipe a décidé de les construire les 11 et 12 décembre, avant le gel (voir ci-dessous). Jusqu'ici, seul l'[ADR 0001](0001-jeu-de-donnees-de-demonstration.md) évoque l'idée en passant et le cahier des charges de l'étape S9 liste les coupes de S9 ; aucun document ne les réunit. Cet ADR les consigne pour qu'une absence soit lue comme un choix et non comme un oubli.
 
 État du dépôt à la rédaction (`origin/main`, vérifié par recherche dans `frontend/`, `services/`, `contracts/` et `docs/`) : aucune des fonctions restant coupées n'a de code, de contrat OpenAPI ou GraphQL, de table, de collection ni d'ADR. Le site public compte quatre pages (catalogue, produit, panier, commandes) plus la connexion et les crédits ; l'espace interne compte six onglets (matrice des exigences du dépôt, exigence `REQ-UI-TABS`).
 
@@ -24,8 +24,8 @@ Le tableau porte sur les fonctions qui restent coupées.
 | Option | Avantages | Inconvénients |
 |---|---|---|
 | A. Tout construire avant le 13 décembre | Vitrine plus proche d'une vraie marketplace ; retenue seulement pour les promotions et les meilleures ventes | Aucune de ces fonctions n'a de backend, de contrat ni d'ADR ; plusieurs toucheraient la saga de commande ou l'authentification, stabilisées et testées (ADR 0010, 0011) ; le temps restant va à la qualité du rendu |
-| B. Construire une façade (pages remplies de fausses données) | Interface « complète » | Fausse promesse faite au jury, contraire à la ligne du dépôt (données synthétiques toujours signalées) |
-| C. Couper, tracer et dire franchement | Périmètre tenable, reprise documentée | Interface moins riche ; certaines questions du jury recevront « non fait, voici ce qu'il faudrait » |
+| B. Construire une façade (pages remplies de fausses données) | Interface « complète » | Fausse promesse faite aux lecteurs, contraire à la ligne du dépôt (données synthétiques toujours signalées) |
+| C. Couper, tracer et dire franchement | Périmètre tenable, reprise documentée | Interface moins riche ; certaines questions recevront « non fait, voici ce qu'il faudrait » |
 
 ## Décision
 
@@ -62,13 +62,13 @@ Restent aussi coupés en S9 : le calcul rétroactif pour les colis importés, la
 
 ## Conséquences
 
-- Le dossier et la soutenance présentent les fonctions restant coupées comme **non réalisées, par décision**, jamais comme prévues ou « en cours ».
+- Le dossier présente les fonctions restant coupées comme **non réalisées, par décision**, jamais comme prévues ou « en cours ».
 - Aucun test ne vérifie ces absences. Si un onglet ou une route correspondant apparaît avant le gel, cet ADR doit être mis à jour, comme pour les deux onglets réintégrés.
 - Les estimations de reprise sont des hypothèses ; elles ne remplacent ni un chiffrage ni l'ADR de la fonction le jour où elle sera décidée.
 - Dépendances de fait : tableau de bord vendeur → authentification (ADR 0005, 0011) ; avis → catalogue et lecture des commandes (ADR 0010). Le tableau de bord vendeur reste aussi coupé parce que l'ADR 0005 fait de `seller` un gestionnaire de catalogue global, sans périmètre « mes données ».
 - Le statut reste « proposé » tant que l'équipe ne l'a pas passé à « accepté ».
 - Il n'existe pas d'index des ADR : `docs/adr/` fait foi.
 
-## Alternative écartée à citer à l'oral
+## Alternative écartée
 
 « Pourquoi pas un tableau de bord vendeur avec quelques chiffres pour faire vivant ? » Parce que nos rôles ne portent pas de périmètre par vendeur (ADR 0005) et que nos données sont synthétiques et déclarées comme telles ; une vue « mes ventes » sans filtre réel serait un faux. Nous préférons une fonction absente et documentée à une fonction présente et fausse.

@@ -5,7 +5,7 @@
 
 ## Contexte
 
-Le professeur impose six rôles pour le site public et l’espace interne. Les comptes, les jetons et les scénarios des étapes S1 à S5 utilisent déjà trois rôles historiques. La décision s’applique à l’étape S6.
+Six rôles sont imposés pour le site public et l’espace interne. Les comptes, les jetons et les scénarios des étapes S1 à S5 utilisent déjà trois rôles historiques. La décision s’applique à l’étape S6.
 
 ## Options étudiées
 
@@ -16,9 +16,9 @@ Le professeur impose six rôles pour le site public et l’espace interne. Les c
 
 ## Décision
 
-Les rôles du professeur sont ajoutés. Les groupes et la matrice des droits proviennent de `market_common.roles`. Le JWT RS256 garde la valeur exacte du rôle du compte.
+Les six rôles imposés sont ajoutés. Les groupes et la matrice des droits proviennent de `market_common.roles`. Le JWT RS256 garde la valeur exacte du rôle du compte.
 
-| Rôle du professeur | Alias historique | Périmètre |
+| Rôle imposé | Alias historique | Périmètre |
 |---|---|---|
 | `admin` | — | Administration, utilisateurs et matrice des droits |
 | `catalog_manager` | `seller` | Écriture de tout le catalogue (gestionnaire global, voir ci-dessous) et lecture de la vue d’ensemble |
@@ -54,14 +54,14 @@ Ce qu'il faudrait pour un cloisonnement par vendeur (non fait, estimation de l'�
 
 La migration conserve les valeurs existantes. Un retour à l’ancienne contrainte requiert le traitement préalable des comptes portant les nouveaux rôles. La restauration des comptes de démonstration est réservée à l’environnement local et utilise des identifiants stables.
 
-### Écarts avec la maquette du professeur
+### Écarts avec la maquette fournie
 
 - Les montants s’affichent en euros sans conversion. Les valeurs numériques du jeu de démonstration proviennent de montants en livres. Les champs `*_gbp`, la devise `GBP` des offres et le contrat `OrderConfirmed.v1` conservent leur format historique. Leur renommage pourra faire l’objet d’un lot protégé après S6.
-- Les hubs remplacent les entrepôts. Leur seuil de saturation est configurable et fixé à 90 % par défaut (hypothèse, à confirmer avec l’encadrant). La maquette fixe son seuil à 90 %.
+- Les hubs remplacent les entrepôts. Leur seuil de saturation est configurable et fixé à 90 % par défaut (hypothèse, à confirmer). La maquette fixe son seuil à 90 %.
 - Les chiffres de la vue d’ensemble sont calculés en SQL. Les commandes affichent un identifiant client pseudonymisé à la place du nom.
 - Les colonnes de taux d’erreur et de débit par service relèvent de S7 avec Prometheus. Les alertes de panier abandonné et de fraude relèvent du lot B.
 - La suppression est réservée aux produits jamais commandés. Une tentative de suppression d’un produit déjà commandé reçoit un 409 et invite à l’archiver.
 
-## Alternative écartée à citer à l’oral
+## Alternative écartée
 
 Le renommage direct aurait exigé une transition coordonnée des comptes, des jetons et des services. Les alias préservent leur compatibilité pendant l’ajout des nouveaux rôles.

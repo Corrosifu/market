@@ -20,8 +20,8 @@ import { useSession } from "./session";
 function Contact() {
   return <section className="panel stack">
     <h1>Contactez-nous</h1>
-    <p>Market (phileas) est un projet de fin d'études réalisé par une équipe de deux étudiants du Mastère Spécialisé Data et Generative AI Engineering à l'EFREI : une plateforme data e-commerce étendue en marketplace avec livraison.</p>
-    <p className="muted">Cette boutique est une démonstration : il n'y a pas de service client ni de formulaire de contact. Pour toute question sur le projet, adressez-vous à l'équipe pendant la soutenance.</p>
+    <p>Market (phileas) est un projet de démonstration : une plateforme data e-commerce étendue en marketplace avec livraison.</p>
+    <p className="muted">Cette boutique est une démonstration : il n'y a pas de service client ni de formulaire de contact.</p>
     <section className="stack" aria-labelledby="contact-mockups">
       <h2 id="contact-mockups">Contacts (maquette)</h2>
       <p className="muted">Coordonnées fictives, affichées pour montrer la mise en page. Elles seront remplacées par celles de l'équipe.</p>
@@ -41,8 +41,8 @@ function Contact() {
 }
 
 const CONTACT_MOCKUPS = [
-  { initials: "PN", name: "Prénom Nom", role: "Développement et données", email: "contact@phileas.com" },
-  { initials: "PN", name: "Prénom Nom", role: "Plateforme et observabilité", email: "plateforme@phileas.com" },
+  { initials: "PN", name: "Prénom Nom", role: "Développement et données", email: "contact@market.test" },
+  { initials: "PN", name: "Prénom Nom", role: "Plateforme et observabilité", email: "plateforme@market.test" },
 ];
 
 export function App() {

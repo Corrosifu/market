@@ -28,6 +28,6 @@ au démontage. La passerelle relaie le flux sans tampon.
 L'interface gère les reprises avec attente croissante et utilise l'âge signalé par le serveur pour afficher
 un flux arrêté. Le jeton reste dans l'en-tête, hors de l'URL.
 
-## Alternative écartée à citer à l'oral
+## Alternative écartée
 
 `EventSource` natif ne transmet pas l'en-tête d'autorisation requis par la passerelle.

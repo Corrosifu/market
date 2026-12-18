@@ -13,4 +13,4 @@
 
 ## Conséquences
 
-## Alternative écartée à citer à l'oral
+## Alternative écartée

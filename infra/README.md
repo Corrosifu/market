@@ -8,7 +8,7 @@ PostgreSQL, MongoDB, Kafka JVM (KRaft à 3 brokers), les services `auth`, `catal
 La passerelle répond sur http://127.0.0.1:8080/ et `/healthz`.
 MongoDB, sans authentification en local, est accessible sur le réseau compose
 et sur `127.0.0.1:27017` uniquement : limite assumée, décrite dans le README du catalogue.
-Kafka annonce `kafka:9092` aux clients compose et `localhost:29092` aux outils
+Kafka compte trois brokers (`kafka`, `kafka-2`, `kafka-3`) : ils annoncent leur port 9092 aux clients compose, et `localhost:29092` (broker 1) aux outils
 de l'hôte. Le contrôleur reste interne, sur 9093.
 
 ## PostgreSQL

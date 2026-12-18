@@ -29,11 +29,11 @@ Un service possède son schéma et aucun autre service n'y accède : les échang
 
 ## Conséquences
 
-- Le jury voit des contraintes qui protègent les données quel que soit le code appelant.
+- On voit des contraintes qui protègent les données quel que soit le code appelant.
 - Instance unique, assumée : pas de réplique ni de bascule sur ce poste. La cible de production (réplique avec bascule) est décrite dans l'[ADR 0018](0018-haute-disponibilite.md), non réalisée.
 - Il n'y a pas de transaction entre PostgreSQL et MongoDB : la cohérence entre les deux passe par la saga et ses compensations (ADR 0010).
 - Les droits sont séparés par schéma, mais une même instance reste un point commun de défaillance.
 
-## Alternative écartée à citer à l'oral
+## Alternative écartée
 
 « Pourquoi pas une base par service ? » C'est le schéma de production habituel, mais sur un poste unique cela ajoute cinq instances sans rien démontrer de plus que les schémas et rôles séparés ; la décision est réversible, un schéma se déplace vers sa propre instance sans changer le code du service.

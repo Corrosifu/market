@@ -105,8 +105,8 @@ réordonne ces événements pour le consommateur.
 
 ## Kafka, résultat et image
 
-Configuration : `KAFKA_BOOTSTRAP_SERVERS` (défaut `kafka:9092` sur le réseau de
-la pile ; sur l'hôte, utiliser l'adresse publiée de ce broker).
+Configuration : `KAFKA_BOOTSTRAP_SERVERS` (défaut `kafka:9092,kafka-2:9092,kafka-3:9092` sur le réseau de
+la pile ; sur l'hôte, utiliser l'adresse publiée du broker 1).
 
 Topic `shipments.events`, clé UTF-8 `shipment_id`, producteur avec
 `enable.idempotence=true` et `acks=all`. Le topic est créé à la volée par le
@@ -131,7 +131,7 @@ au moins une fois, sans promesse « exactly-once ».
 ```sh
 docker build -f simulator/Dockerfile -t market-simulator:dev .
 docker run --rm --memory 256m --network market-s3dev_default \
-  -e KAFKA_BOOTSTRAP_SERVERS=kafka:9092 market-simulator:dev \
+  -e KAFKA_BOOTSTRAP_SERVERS=kafka:9092,kafka-2:9092,kafka-3:9092 market-simulator:dev \
   --scenario lifecycle --shipment <id> --seed 42
 ```
 

@@ -101,7 +101,7 @@ les lignes contrôlées et rejetées par jeu de données et par règle.
   table. Une version précédente d'une table Delta reste lisible selon la
   rétention du journal et de ses fichiers.
 
-## Alternative écartée à citer à l'oral
+## Alternative écartée
 
 Les extractions PostgreSQL auraient exigé des accès interservices et n'auraient
 pas conservé les événements tels qu'ils ont été publiés.
