@@ -104,7 +104,7 @@ Les interfaces de supervision sont liées à `127.0.0.1` et n'ont pas d'authenti
 
 ## Données de démonstration
 
-Un jeu de données est publié à part, comme asset de la release `dataset-v3.1` de ce dépôt (44,4 Mo) ; aucune donnée n'est versionnée.
+Le jeu de données (`data/demo/dataset/Market_English_v3.1.zip`, 44,4 Mo) est livré avec le dépôt et aussi publié comme asset de la release `dataset-v3.1`. `make fetch-data` utilise l'archive du dépôt si son SHA-256 correspond au manifeste, sinon il la télécharge.
 
 ```bash
 make fetch-data                    # télécharge le paquet et refuse toute archive dont l'empreinte diffère

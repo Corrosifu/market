@@ -1,5 +1,6 @@
 {
   "url": "https://github.com/Corrosifu/market/releases/download/dataset-v3.1/Market_English_v3.1.zip",
+  "bundled": "dataset/Market_English_v3.1.zip",
   "sha256": "2d49c280ead8d97d73b9fe81501f86b7c5b65d316513476a3712b01854d1a2a7",
   "images": {"url": "", "sha256": ""},
   "profiles": {

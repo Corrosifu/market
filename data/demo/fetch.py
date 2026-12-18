@@ -85,6 +85,12 @@ def prepared_dataset(
         # Cache périmé (ex. ancien ZIP v3) : écarté, jamais extrait, puis retéléchargé et revérifié.
         print("ZIP en cache différent du manifeste : retéléchargement")
         archive.unlink()
+    bundled = manifest.get("bundled")
+    if not archive.exists() and bundled:
+        # Archive livrée avec le dépôt : copiée seulement si son empreinte correspond, sinon téléchargement.
+        source = Path(__file__).parent / str(bundled)
+        if source.is_file() and checksum(source) == expected:
+            shutil.copyfile(source, archive)
     if not archive.exists():
         with tempfile.NamedTemporaryFile(dir=cache, suffix=".download", delete=False) as handle:
             temporary = Path(handle.name)

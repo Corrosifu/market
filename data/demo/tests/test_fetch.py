@@ -136,3 +136,18 @@ def test_stale_cache_with_corrupt_download_stays_fatal(tmp_path):
     assert not verified
     assert not list(tmp_path.rglob("old.py")) and not list(tmp_path.rglob("other.py"))
     assert not list(tmp_path.glob("*.download"))
+
+
+def test_bundled_archive_is_used_without_download(tmp_path, monkeypatch):
+    payload = archive_bytes()
+    source = tmp_path / "bundle" / "data.zip"
+    source.parent.mkdir()
+    source.write_bytes(payload)
+    monkeypatch.setattr("data.demo.fetch.__file__", str(tmp_path / "bundle" / "fetch.py"))
+    manifest = {"url": "https://example.invalid/data.zip", "bundled": "data.zip", "sha256": hashlib.sha256(payload).hexdigest()}
+
+    def download(url, path):
+        pytest.fail("L'archive livrée avec le dépôt doit éviter le téléchargement")
+
+    with prepared_dataset(manifest, tmp_path / "cache", download=download, verify=lambda root: None):
+        pass
